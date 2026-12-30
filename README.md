@@ -57,9 +57,7 @@
 
 一个 Worker 就能同时提供网页、订阅和接口。无需开通 D1、KV 或 R2。
 
-<p align="center">
-  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/KonoLLo/MoeSource"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
-</p>
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/KonoLLo/MoeSource)
 
 1. 登录 Cloudflare，点上面的按钮，按提示连接 GitHub，给项目起个名字，例如 `moesource`。
 2. 如果需要填写命令，**构建命令**填 `npm run build`，**部署命令**填 `npm run deploy`。
