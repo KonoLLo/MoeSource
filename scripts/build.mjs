@@ -5,8 +5,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { parseSource } from '../lib/source.js'
-import { buildVideoConfig } from '../worker/video.js'
+import { buildVideoConfig, videoSources } from '../worker/video.js'
 import bs58 from 'bs58'
+import { panel } from '../worker/music/panel.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const out = join(root, 'dist')
@@ -32,11 +33,12 @@ export async function compile(base) {
       const { key, name, version, sourceKey } = data
       if (seen.has(key)) throw new Error(file + ' 与另一个源标识重复')
       seen.add(key)
-      const hash = createHash('sha256').update(bytes).digest('hex').slice(0,24)
+      const output = kind === 'novel' ? json(data.value) : bytes
+      const hash = createHash('sha256').update(output).digest('hex').slice(0,24)
       const sha = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex')
       const fileName = (kind === 'novel' ? 'rules/' : 'scripts/') + hash + ext
       const download = kind + '/' + fileName
-      downloads.set(download, bytes)
+      downloads.set(download, output)
       items.push({ kind, key, name, version, file, download, sha, sourceKey })
       if (kind === 'novel') novel.push(data.value)
       else comic.push({ name, key, ...(version && {version}), fileName })
@@ -44,12 +46,22 @@ export async function compile(base) {
     if (seen.size > 1000) throw new Error('同一类订阅不能超过 1000 项')
   }
   const feeds = {novel:'novel/index.json', comic:'comic/index.json'}
-  downloads.set(feeds.novel, JSON.stringify(novel) + '\n')
+  downloads.set(feeds.novel, json(novel))
   downloads.set(feeds.comic, json(comic))
   for (const file of Object.values(feeds)) {
     if (Buffer.byteLength(downloads.get(file)) > 5_000_000) throw new Error(file + ' 超过 5 MB')
   }
   return { items, feeds, downloads }
+}
+
+export function buildVideoAssets(video) {
+  const files = new Map()
+  for (const source of videoSources) {
+    const raw = JSON.stringify(buildVideoConfig(video,{source}))
+    files.set(source+'.json',raw)
+    files.set(source+'.txt',bs58.encode(new TextEncoder().encode(raw)))
+  }
+  return files
 }
 
 async function main() {
@@ -78,14 +90,12 @@ async function main() {
   const apiOrigin = process.env.MEDIA_API_ORIGIN ? new URL(process.env.MEDIA_API_ORIGIN).origin : ''
   const video = JSON.parse(await readFile(join(root,'sources/video.json'),'utf8'))
   await mkdir(join(out,'video'),{recursive:true})
-  for (const source of ['full','jingjian','jin18']) {
-    const prefix = source === 'full' ? 'index' : source
-    const raw = JSON.stringify(buildVideoConfig(video,{source}))
-    await writeFile(join(out,'video',prefix+'.json'),raw)
-    await writeFile(join(out,'video',prefix+'.txt'),bs58.encode(new TextEncoder().encode(raw)))
+  for (const [file, content] of buildVideoAssets(video)) {
+    await writeFile(join(out,'video',file),content)
   }
   const pages = process.env.MOESOURCE_PAGES === 'true'
-  await writeFile(join(out, 'catalog.json'), json({repo,branch,revision,feeds,items,apiOrigin,pages}))
+  const musicPanelHash = createHash('sha256').update(panel).digest('hex')
+  await writeFile(join(out, 'catalog.json'), json({repo,branch,revision,feeds,items,apiOrigin,pages,musicPanelHash}))
   await cp(join(root, 'web'),out, { recursive:true, filter: p => basename(p) !== 'manage.js' })
   await build({ entryPoints: [join(root,'web/manage.js')], outfile:join(out,'manage.js'),
     bundle:true, format:'esm', platform:'browser', target:'es2022', minify:true })

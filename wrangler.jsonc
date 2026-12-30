@@ -11,6 +11,6 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/video/index.json"]
+    "run_worker_first": ["/"]
   }
 }

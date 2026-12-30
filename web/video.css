@@ -13,7 +13,7 @@
 .video-tools {margin:36px 0 10px}
 .video-tools h2 {font-size:23px}
 #v-count {font-size:15px;color:var(--muted);margin-left:6px}
-#v-batch {background:var(--ink)!important}
+#video-page #v-batch {background:var(--ink)}
 #v-list {background:white;border-radius:18px;border:1px solid var(--line);overflow:hidden}
 #v-list article {display:grid;align-items:center;grid-template-columns:minmax(150px,2fr) 1fr 1fr 133px 72px;gap:22px;padding:15px 23px;font-size:14px}
 #v-list article+article {border-top:1px solid var(--line)}
@@ -42,5 +42,5 @@
   #v-list article>div:nth-child(3) {grid-column:span 2}
   #video-page .video-fields :is(input,select) {padding:0 6px;font-size:15px}
   .video-tools h2 {font-size:20px}
-  #v-batch {padding:0 10px!important}
+  #video-page #v-batch {padding:0 10px}
 }

@@ -54,6 +54,86 @@ function trackRow(track, base) {
 }
 
 export function mountMusic(catalog, copyAddress) {
+  const gate = byId('music-unlock');
+  const submit = byId('music-login');
+  const pass = byId('music-pass');
+  const message = byId('music-feedback');
+  const lock = byId('music-lock');
+  const panel = byId('music-content');
+  if (!catalog.apiOrigin) {
+    byId('music-service').textContent = '请先在上方连接自己的 Worker，再解锁音乐页面。';
+    pass.disabled = submit.disabled = true;
+    return;
+  }
+  const service = new URL(catalog.apiOrigin);
+  byId('music-service').textContent = service.host;
+  let clear, expiry, pending;
+  const reset = (reason = '') => {
+    pending?.abort();
+    pending = undefined;
+    clearTimeout(expiry);
+    clear?.();
+    clear = undefined;
+    panel.replaceChildren();
+    panel.hidden = lock.hidden = true;
+    gate.hidden = false;
+    submit.disabled = pass.disabled = false;
+    pass.value = '';
+    message.dataset.error = 'false';
+    message.textContent = reason || '仅解锁当前页面，刷新后需要重新输入。';
+  };
+  lock.onclick = () => { reset('音乐页面已锁定。'); pass.focus(); };
+  window.addEventListener('pagehide', () => reset());
+  gate.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (pending || !pass.value || gate.hidden) return;
+    const controller = new AbortController();
+    pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    pass.disabled = submit.disabled = true;
+    message.dataset.error = 'false';
+    message.textContent = '正在验证…';
+    try {
+      const task = fetch(new URL('/music/unlock', service), {
+        method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
+        referrerPolicy: 'no-referrer', signal: controller.signal,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ password: pass.value })
+      });
+      pass.value = '';
+      const response = await task;
+      if (response.status === 401) throw new Error('口令不正确，请重新输入。');
+      if (response.status === 503) throw new Error('请在 Worker 中设置独立的 METING_PASSWORD。');
+      if (!response.ok) throw new Error('无法验证，请确认 Worker 已部署最新版本。');
+      const data = await response.json();
+      // The Pages frontend can connect to a different origin. Only render the exact
+      // panel from this build, never arbitrary markup supplied by a remote host.
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data.panel));
+      if (Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('') !== catalog.musicPanelHash)
+        throw new Error('页面版本不一致，请打开该 Worker 的首页。');
+      if (pending !== controller) return;
+      panel.innerHTML = data.panel;
+      clear = activateMusic(catalog, copyAddress);
+      gate.hidden = true;
+      panel.hidden = lock.hidden = false;
+      expiry = setTimeout(() => reset('已自动锁定，请重新输入口令。'), 3600000);
+      if (!byId('music-page').hidden) byId('music-id').focus();
+    } catch (e) {
+      if (pending !== controller) return;
+      message.dataset.error = 'true';
+      message.textContent = e.constructor === Error ? e.message : '暂时无法验证，请检查 Worker 和网络。';
+    } finally {
+      clearTimeout(timeout);
+      if (pending === controller) {
+        pending = undefined;
+        pass.disabled = submit.disabled = false;
+        if (!gate.hidden && !byId('music-page').hidden) pass.focus();
+      }
+    }
+  });
+  reset();
+}
+
+function activateMusic(catalog, copyAddress) {
   const form = byId('music-form');
   const server = byId('music-server');
   const type = byId('music-type');
@@ -162,4 +242,5 @@ export function mountMusic(catalog, copyAddress) {
     playing = event.target;
   }, true);
   updateLink();
+  return clearResults;
 }

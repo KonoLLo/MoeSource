@@ -16,9 +16,11 @@ test('catalog, both feeds and all downloadable source files agree', async () => 
     assert.equal(rows.length,data.length)
     for (const [i, row] of rows.entries()) {
       const raw = await readFile(row.file)
-      assert.deepEqual(downloads.get(row.download),raw)
-      if (kind === 'novel') assert.deepEqual(data[i],JSON.parse(raw))
-      else {
+      if (kind === 'novel') {
+        assert.deepEqual(data[i],JSON.parse(raw))
+        assert.equal(downloads.get(row.download),JSON.stringify(data[i],null,2)+'\n')
+      } else {
+        assert.deepEqual(downloads.get(row.download),raw)
         assert.match(data[i].fileName,/^scripts\/[a-f0-9]{24}\.js$/)
         assert.equal(data[i].key,row.key)
         assert.equal(data[i].version || '',row.version)
@@ -51,6 +53,13 @@ test('adding, replacing, duplicating and deleting source files changes the gener
   await writeFile(comic,script)
   const first = await compile(base)
   assert.equal(first.items.length,2)
+  const pretty = JSON.stringify(sample,null,2)+'\n'
+  assert.equal(first.downloads.get(first.items[0].download),pretty)
+  assert.equal(first.downloads.get(first.feeds.novel),JSON.stringify([sample],null,2)+'\n')
+  await writeFile(file,pretty)
+  const formatted = await compile(base)
+  assert.equal(formatted.items[0].download,first.items[0].download)
+  assert.notEqual(formatted.items[0].sha,first.items[0].sha)
   await writeFile(comic,script.replace('1.0','1.1'))
   await rm(file)
   const second = await compile(base)
@@ -66,7 +75,7 @@ test('web changes restrict file paths, preserve identity, check versions and inc
   assert.equal(add.method,'PUT')
   assert.equal(add.change.sha,undefined)
   assert.match(add.file,/^sources\/novel\/[a-f0-9]{20}.json$/)
-  assert.equal(Buffer.from(add.change.content,'base64').toString(),JSON.stringify(sample))
+  assert.equal(Buffer.from(add.change.content,'base64').toString(),JSON.stringify(sample,null,2)+'\n')
   await assert.rejects(prepare(catalog,null,'save',script),/已存在/)
   await assert.rejects(prepare(catalog,row,'save',script),/version/)
   await assert.rejects(prepare(catalog,row,'save',script.replace('demo','other')),/保留/)

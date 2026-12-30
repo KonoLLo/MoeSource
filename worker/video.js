@@ -4,17 +4,17 @@ const formats = new Map([
   ['0', 0], ['raw', 0], ['1', 1], ['proxy', 1],
   ['2', 2], ['base58', 2], ['3', 3], ['proxy-base58', 3],
 ]);
-const sources = new Set(['full', 'jingjian', 'jin18']);
+export const videoSources = ['standard', 'lite', 'full'];
 const maxBytes = 2 * 1024 * 1024;
 const timeoutMs = 10_000;
 const plain = 'text/plain; charset=utf-8';
 const json = 'application/json; charset=utf-8';
 
 export function buildVideoConfig(config, { source = 'full', prefix = '', via = null } = {}) {
-  if (!sources.has(source)) throw new RangeError('Invalid video source');
+  if (!videoSources.includes(source)) throw new RangeError('Invalid video source');
   const sites = Object.entries(config.api_site)
     .filter(([, site]) => source === 'full' || !site._comment)
-    .filter(([, site]) => source !== 'jin18' || !site.name.startsWith('🔞'))
+    .filter(([, site]) => source !== 'standard' || !site.name.startsWith('🔞'))
     .map(([key, site]) => {
       const proxied = prefix && (via === null || via.has(key));
       return [key, proxied ? { ...site, api: prefix + encodeURIComponent(site.api) } : { ...site }];
@@ -49,7 +49,7 @@ function subscription(request, url, config, token) {
   const params = url.searchParams;
   const source = params.get('source') ?? 'full';
   const format = formats.get(params.get('format') ?? '0');
-  if (!sources.has(source) || format === undefined) return reply(request, 'Invalid subscription options', 400);
+  if (!videoSources.includes(source) || format === undefined) return reply(request, 'Invalid subscription options', 400);
   let prefix = '';
   if (format === 1 || format === 3) {
     prefix = params.get('prefix')?.trim();
@@ -171,7 +171,7 @@ export async function video(request, env, ctx, config) {
   if (url.pathname === '/proxy' || (url.pathname === '/' && url.searchParams.has('url'))) {
     return proxy(request, url, config);
   }
-  if (url.pathname === '/tv' || url.pathname === '/video/index.json' ||
+  if (url.pathname === '/tv' ||
     (url.pathname === '/' && url.searchParams.has('format'))) {
     return subscription(request, url, config, token);
   }

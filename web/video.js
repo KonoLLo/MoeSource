@@ -12,7 +12,7 @@ const label = (tag,text) => {
 }
 
 export async function mountVideo(root,catalog) {
-  const response = await fetch('./video/index.json',{cache:'no-cache'})
+  const response = await fetch('./video/full.json',{cache:'no-cache'})
   if (!response.ok) throw new Error('获取清单失败')
   const {api_site} = await response.json()
   const all = Object.entries(api_site)
@@ -22,7 +22,7 @@ export async function mountVideo(root,catalog) {
   root.innerHTML =
     '<h1>视频订阅</h1><div class="video-config"><h2>生成订阅地址</h2>' +
     '<div class="video-fields">' +
-    '<label>订阅范围<select id="v-source"><option value="jin18">普通源</option><option value="jingjian">精简版</option><option value="full">完整版</option></select></label>' +
+    '<label>订阅范围<select id="v-source"><option value="standard">普通源</option><option value="lite">精简版</option><option value="full">完整版</option></select></label>' +
     '<label>连接方式<select id="v-route"><option value="direct">直连</option><option value="smart">智能分流</option><option value="proxy">全部代理</option></select></label>' +
     '<label>输出格式<select id="v-format"><option value="json">JSON</option><option value="text">Base58</option></select></label>' +
     '<label>代理令牌<input id="v-token" placeholder="直连无需填写" type="password" autocomplete="off" spellcheck="false"></label></div>' +
@@ -39,7 +39,7 @@ export async function mountVideo(root,catalog) {
   }
   const selected = () => all.filter(([,site])=>{
     const source = field('source').value
-    return source === 'full' || (!site._comment && (source !== 'jin18' || !site.name.startsWith('🔞')))
+    return source === 'full' || (!site._comment && (source !== 'standard' || !site.name.startsWith('🔞')))
   })
   const proxyFor = key => {
     const route = routes.get(key)
@@ -61,7 +61,7 @@ export async function mountVideo(root,catalog) {
     }
     const text = field('format').value === 'text'
     const format = formats[(needsProxy?1:0) + (text?2:0)]
-    const file = (source === 'full' ? 'index' : source) + (text ? '.txt' : '.json')
+    const file = source + (text ? '.txt' : '.json')
     const url = new URL(needsProxy ? origin+'/tv' : './video/'+file,location.href)
     if (needsProxy) {
       const params = new URLSearchParams({source,format})

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import bs58 from 'bs58';
+import { buildVideoAssets } from '../scripts/build.mjs';
 import { buildVideoConfig, video } from '../worker/video.js';
 
 const origin = 'https://media.example';
@@ -20,23 +21,44 @@ const headers = { Authorization: 'Bearer ' + env.ACCESS_TOKEN };
 const run = (path, options = {}, bindings = {}) =>
   video(new Request(new URL(path, origin), options), bindings, {}, config);
 
-test('source filters compose and never modify the bundled sites', async () => {
+test('static JSON and Base58 match the API for all three video tiers', async () => {
   const before = structuredClone(config);
+  const files = buildVideoAssets(config);
+  assert.deepEqual([...files.keys()].sort(), [
+    'full.json', 'full.txt', 'lite.json', 'lite.txt', 'standard.json', 'standard.txt',
+  ]);
   for (const [source, expected] of [
     ['full', ['normal', 'special', 'disabled', 'enabled']],
-    ['jingjian', ['normal', 'special', 'enabled']],
-    ['jin18', ['normal', 'enabled']],
+    ['lite', ['normal', 'special', 'enabled']],
+    ['standard', ['normal', 'enabled']],
   ]) {
-    const result = await (await run('/video/index.json?source=' + source)).json();
+    const raw = files.get(source + '.json');
+    const encoded = files.get(source + '.txt');
+    assert.equal(raw, await (await run('/tv?source=' + source)).text());
+    assert.equal(encoded, await (await run('/?format=2&source=' + source)).text());
+    assert.equal(new TextDecoder().decode(bs58.decode(encoded)), raw);
+    const result = JSON.parse(raw);
     assert.deepEqual(Object.keys(result.api_site), expected);
     assert.deepEqual(result, buildVideoConfig(config, { source }));
     assert.equal(result.cache_time, 7200);
-  }
-  for (const value of ['invalid', '__proto__']) {
-    assert.equal((await run('/tv?source=' + value)).status, 400);
-    assert.equal((await run('/tv?format=' + value)).status, 400);
+    const proxied = await (await run('/tv?format=1&source=' + source, { headers }, env)).json();
+    assert.deepEqual(Object.keys(proxied.api_site), expected);
   }
   assert.deepEqual(config, before);
+});
+
+test('retired files and invalid source names never fall through to the full list', async () => {
+  for (const name of ['jin18', 'jingjian', 'index']) {
+    for (const ext of ['json', 'txt']) {
+      assert.equal((await run('/video/' + name + '.' + ext)).status, 404);
+    }
+  }
+  for (const value of ['jin18', 'jingjian', 'index', 'invalid', '__proto__', '']) {
+    assert.equal((await run('/tv?source=' + value)).status, 400);
+    assert.equal((await run('/?format=0&source=' + value)).status, 400);
+    assert.throws(() => buildVideoConfig(config, { source: value }), RangeError);
+    assert.equal((await run('/tv?format=' + value)).status, 400);
+  }
 });
 
 test('all numeric and named formats preserve site metadata and UTF-8', async () => {

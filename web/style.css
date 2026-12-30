@@ -345,12 +345,15 @@ main.wrap { padding-block: 38px 64px; }
   .actions .glyph { width: 20px; height: 20px; }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 405px) {
   .masthead .wrap { column-gap: 8px; }
-  .masthead .repo { padding-inline: 0 }
+  .masthead .repo { padding-inline: 3px }
   .masthead #manage { padding-inline: 9px }
-  .masthead #manage svg { display:none }
   .masthead .deploy-cloud span { padding-inline:9px }
+}
+@media (max-width: 370px) {
+  .masthead .repo { padding-inline: 0 }
+  .masthead #manage svg { display:none }
   .brand { font-size: 18px; }
   .feed img { right: 0; width: 43%; }
   .feed { padding-inline: 14px; }

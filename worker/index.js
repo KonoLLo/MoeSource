@@ -1,14 +1,17 @@
 import { music } from './music.js'
-import { video } from './video.js'
+import { unlockPanel } from './music/access.js'
+import { video, videoSources } from './video.js'
 import config from '../sources/video.json' with { type: 'json' }
 
-const videoPaths = new Set(['/tv','/proxy','/video/index.json'])
+const videoPaths = new Set(['/tv','/proxy'])
+const videoFiles = new Set(videoSources.flatMap(name => ['/video/'+name+'.json', '/video/'+name+'.txt']))
 const musicPaths = new Set(['/api','/music'])
 const status = (code, message) => Response.json({error:message},{status:code})
 
 async function dispatch(request, env, ctx) {
   const {pathname,searchParams} = new URL(request.url)
   if (request.method === 'OPTIONS') return new Response(null,{status:204})
+  if (pathname === '/music/unlock') return unlockPanel(request,env)
   if (!['GET','HEAD'].includes(request.method)) return status(405,'仅支持 GET 和 HEAD')
   if (pathname === '/health') return Response.json({ok:true,music:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
   if (musicPaths.has(pathname)) return music(request,env,ctx)
@@ -19,6 +22,7 @@ async function dispatch(request, env, ctx) {
     if (proxy && !env.ACCESS_TOKEN) return status(503, '尚未配置视频代理令牌')
     return video(request, proxy ? env : {}, ctx, config)
   }
+  if (pathname.startsWith('/video/') && !videoFiles.has(pathname)) return status(404,'未找到视频订阅')
   if (env.ASSETS) {
     const asset = new URL(request.url)
     if (pathname === '/') asset.pathname = '/index.html'
@@ -36,7 +40,8 @@ export default {
     const page = result.headers.get('content-type')?.startsWith('text/html')
     if (!page) {
       headers.set('Access-Control-Allow-Origin','*')
-      headers.set('Access-Control-Allow-Methods','GET, HEAD, OPTIONS')
+      headers.set('Access-Control-Allow-Methods',new URL(request.url).pathname === '/music/unlock'
+        ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS')
       headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
       headers.set('Access-Control-Max-Age','3600')
       headers.set('Content-Security-Policy',"default-src 'none'; sandbox")

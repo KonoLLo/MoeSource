@@ -1,3 +1,4 @@
-# Set two different long random values when deploying.
+# Choose three different values. The music page password is independent from the public API.
 ACCESS_TOKEN=
 METING_TOKEN=
+METING_PASSWORD=

@@ -9,10 +9,10 @@
 ## 部署到 Cloudflare Workers
 
 1. 登录要部署的 Cloudflare 账号，点击上方 **Deploy to Cloudflare**。授权 GitHub，在自己的账号下选择一个尚未占用的仓库名。Worker 名称默认是 `moesource`。
-2. 在部署表单里设置两个不同的随机密钥。将 `ACCESS_TOKEN` 留给视频代理，`METING_TOKEN` 用于音乐播放、封面和歌词链接签名。不要把密钥写进仓库。
+2. 在部署表单里分别设置三个不同的 Secret。`ACCESS_TOKEN` 是视频代理令牌，`METING_TOKEN` 用于音乐播放、封面和歌词链接签名，`METING_PASSWORD` 是打开音乐工具页时输入的口令。前两个用随机密钥，三个值都不要写进仓库。
 3. 确认项目根目录是仓库根目录，构建命令为 `npm run build`，部署命令为 `npm run deploy` 或 `npx wrangler deploy`。部署完成后，直接访问分配给你的 `workers.dev` 地址。网页、订阅和 API 都在这个 Worker 上，无需额外开通 GitHub Pages、KV、D1 或 R2。
 
-若向导未提示填写密钥，在 Worker 的「设置 → 变量和机密」中以 Secret 类型补充。未设置 `ACCESS_TOKEN` 时，直连订阅可用，视频转发保持关闭。打开 `/health`，确认 `ok` 和 `proxy` 均为 `true`。
+若向导未提示填写密钥，在 Worker 的「设置 → 变量和机密」中以 Secret 类型补充。未设置 `ACCESS_TOKEN` 时，直连订阅可用，视频转发保持关闭。打开 `/health`，确认 `ok` 和 `proxy` 均为 `true`。若 `METING_PASSWORD` 为空或与任一令牌相同，音乐工具页会保持锁定。
 
 部署后改动自己的仓库，Workers Builds 会跟随连接的生产分支发布。网页右上角的 GitHub 链接应指向自己的仓库。若构建环境无法识别仓库地址，可在**构建变量**中设置 `MOESOURCE_REPOSITORY`，值为 `用户名/仓库名`。
 
@@ -23,15 +23,17 @@
 | 用途 | 相对于 Worker 首页的路径 | 说明 |
 |---|---|---|
 | 音乐 | `/api?server=netease&type=song&id=347230` | 兼容 Meting，`/music` 也可用 |
-| 普通视频源 | `/video/jin18.json` | 仅普通源 |
-| 精简视频源 | `/video/jingjian.json` | 排除标记停用的源 |
-| 完整视频源 | `/video/index.json` | 原始配置，含成人分级来源 |
-| 代理订阅 | `/tv?source=jin18&format=1&token=你的令牌` | 建议在视频页生成和复制，切勿公开带令牌的链接 |
+| 普通视频源 | [`/video/standard.json`](https://konollo.github.io/MoeSource/video/standard.json) | 排除停用和成人分级来源 |
+| 精简视频源 | [`/video/lite.json`](https://konollo.github.io/MoeSource/video/lite.json) | 排除停用的源，保留成人分级来源 |
+| 完整视频源 | [`/video/full.json`](https://konollo.github.io/MoeSource/video/full.json) | 原始配置，包含停用和成人分级来源 |
+| 代理订阅 | `/tv?source=standard&format=1&token=你的令牌` | 建议在视频页生成和复制，切勿公开带令牌的链接 |
 
-**音乐。** 选择平台、查询类型，填入歌曲、歌单、专辑、歌手 ID 或搜索词，点「测试接口」。歌曲列表可试听，也可打开封面和歌词。支持 `netease`、`tencent`、`kugou`、`baidu`、`kuwo` 五种平台参数。上游的地区、登录及播放权限会影响结果。
+打开「音乐」，确认显示的是自己的 Worker 域名，输入 `METING_PASSWORD` 解锁。刷新页面、点击「退出并锁定」或解锁满一小时后，需要重新输入口令。
+
+选择平台、查询类型，填入歌曲、歌单、专辑、歌手 ID 或搜索词，点「测试接口」。歌曲列表可试听，也可打开封面和歌词。支持 `netease`、`tencent`、`kugou`、`baidu`、`kuwo` 五种平台参数。上游的地区、登录及播放权限会影响结果。
 
 > [!WARNING]
-> **音乐接口默认公开。** `METING_TOKEN` 用于回调签名，`ACCESS_TOKEN` 只保护视频代理。两者都不限制谁能请求歌曲列表并获取播放链接。配置会员 Cookie 前，请先限制音乐接口的访问范围，避免访客借用你的账号权益。
+> **口令只锁音乐工具页。** 博客播放器仍可直接调用公开的 `/api` 和 `/music`，链接里无需填写口令。其他访客也能通过这两个接口请求歌曲和播放链接。如果配置了会员 Cookie，访客可能借用你的会员权益。
 
 自用实例可在 Worker 的「设置 → 变量和机密」中添加 [Secret](https://developers.cloudflare.com/workers/configuration/secrets/)。网易云用 `METING_COOKIE_NETEASE`，QQ 音乐用 `METING_COOKIE_TENCENT`。值填该平台的 Cookie 字符串，不带 `Cookie:` 前缀。各平台独立配置，过期后要手动更新。不要将 Cookie 填入页面的代理令牌框、分享链接或 GitHub 仓库。会员登录也不能保证每首歌都能完整播放。
 
@@ -74,7 +76,7 @@
 
 - 首次收录的部分漫画源沿用 MoeBLog 手动导入时的标识，映射保存在 [lib/source.js](lib/source.js)。后续新增漫画源默认使用脚本中的 `key`。
 - 拷贝漫画保留本站调整过的版本。构建只读取仓库里的文件，不会下载原作者的新版本覆盖本地修改。
-- 小说规则中的 `enabled` 按原文件保留，新导入后可按需要启用。
+- 小说源编辑器在载入、粘贴或上传 JSON 时自动缩进，也可点击「格式化 JSON」。网页提交的小说源、下载文件和订阅合集均采用两空格缩进。`enabled` 按原文件保留。漫画脚本保持原文，编辑器会自动折行。
 - 漫画脚本的下载路径带内容摘要，请收藏订阅列表地址。清单引用的文件应与当前发布版本一起使用。
 - GitHub Actions 会检查规则结构、重复标识、漫画语法及文件大小，通过后发布至 GitHub Pages。发布失败可查看日志，必要时撤销对应提交。构建不会执行仓库中的书源脚本。
 

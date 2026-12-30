@@ -1,6 +1,6 @@
 .manager {
   color: var(--ink); background: var(--paper); border: 1px solid var(--line);
-  padding: clamp(16px, 4vw, 28px); border-radius: 20px; width: min(570px, 94vw);
+  padding: clamp(16px, 4vw, 28px); border-radius: 20px; width: min(740px, 94vw);
   max-height: 92dvh; margin:auto; box-shadow: 0 18px 64px #142e4140;
   overscroll-behavior: contain;
 }
@@ -20,7 +20,10 @@
   background:var(--bg); font-size:14px; font-weight:400; padding:10px; color:var(--ink);
   margin-top:8px; min-height:42px;
 }
-.manager textarea { font-family:ui-monospace, monospace; font-size:13px; min-height:125px; height:21dvh; resize:vertical }
+.manager textarea { font:14px/1.65 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2; min-height:165px; height:32dvh; padding:14px; resize:vertical; background:#f6f9f9; scrollbar-width:thin; scrollbar-color:#adcbc6 transparent }
+.manager .source-heading {display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.manager .source-heading label {margin:0}
+.manager #pretty {font-size:12px; color:var(--teal); background:#e5f5ef; min-height:32px; padding:6px 10px}
 .manager button { padding:9px 14px; min-height:40px; color:var(--ink); background:var(--bg); border:0; border-radius:10px; font-weight:600; cursor:pointer }
 .manager #close-panel { font-size:24px; line-height:1; padding:4px 10px; background:transparent }
 .manager footer { margin-top:22px }

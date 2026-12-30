@@ -9,7 +9,8 @@ export function openManager(catalog, initial) {
     '<section id="editor"><label>操作对象<select id="target"></select></label>' +
     '<div class="links"><span id="current"></span><a id="github-file" target="_blank" rel="noreferrer">在 GitHub 管理 ↗</a></div>' +
     '<label>选择一个小说源 JSON 或漫画源 JS<input type="file" id="pick" accept=".json,.js"></label>' +
-    '<label>源文件内容<textarea id="content" wrap="off" autocomplete="off" spellcheck="false" placeholder="上传文件或在这里粘贴内容"></textarea></label>' +
+    '<div class="source-heading"><label for="content">源文件内容</label><button type="button" id="pretty">格式化 JSON</button></div>' +
+    '<textarea id="content" wrap="soft" autocomplete="off" spellcheck="false" placeholder="上传文件或在这里粘贴内容"></textarea>' +
     '<p>文件会公开发布。请先移除账号、Cookie 和个人密钥。替换漫画源时请同步更新版本号。</p>' +
     '<footer><button id="remove" class="danger">删除源</button><button class="primary" id="review">检查并预览</button></footer></section>' +
     '<section id="confirm" hidden><h3></h3><p id="file-path"></p><p id="details"></p>' +
@@ -35,11 +36,34 @@ export function openManager(catalog, initial) {
   const error = e => {
     feedback.textContent = e instanceof TypeError ? '网络请求失败，请检查网络和仓库记录' : e.message
   }
+  const format = (text,manual = false) => {
+    if (manual || (previous?.kind !== 'comic' && /^\s*[\[{]/.test(text))) {
+      try { return JSON.stringify(JSON.parse(text),null,2) + '\n' }
+      catch { if (manual) feedback.textContent = '请检查 JSON 格式，原文已保留。' }
+    }
+    return text
+  }
+  $('#pretty').onclick = () => {
+    feedback.textContent = ''
+    input.value = format(input.value,true)
+    input.scrollTop = 0
+  }
+  const updateFormatButton = () => {
+    $('#pretty').hidden = previous?.kind === 'comic' || (!previous && !!input.value.trim() && !/^\s*[\[{]/.test(input.value))
+  }
+  input.addEventListener('input',updateFormatButton)
+  input.addEventListener('paste', () => requestAnimationFrame(() => {
+    if (!input.isConnected || previous?.kind === 'comic') return
+    const formatted = format(input.value)
+    if (formatted !== input.value) input.value = formatted
+  }))
   const load = async () => {
     const id = ++generation
     previous = catalog.items[target.value]
     feedback.textContent = ''
     input.value = ''
+    updateFormatButton()
+    input.placeholder = '上传文件或在这里粘贴内容'
     $('#pick').value = ''
     $('#current').textContent = previous ? previous.version || '已收录' : '每次添加一个源'
     $('#remove').hidden = !previous
@@ -50,7 +74,7 @@ export function openManager(catalog, initial) {
       const response = await fetch('./' + previous.download)
       if (!response.ok) throw new Error('当前版本读取失败，请刷新页面重试')
       const text = await response.text()
-      if (generation === id && !input.value) input.value = text
+      if (generation === id && !input.value) input.value = format(text)
     } catch (e) { if (generation === id) error(e) }
     finally { if (generation === id) input.placeholder = '上传文件或在这里粘贴内容' }
   }
@@ -60,6 +84,7 @@ export function openManager(catalog, initial) {
     if (!file) return
     const id = ++generation
     input.value = ''
+    updateFormatButton()
     input.placeholder = '上传文件或在这里粘贴内容'
     feedback.textContent = ''
     if (file.size > 1500000 || !/\.(js|json)$/i.test(file.name)) {
@@ -68,7 +93,10 @@ export function openManager(catalog, initial) {
     }
     try {
       const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
-      if (generation === id) input.value = text
+      if (generation === id) {
+        input.value = format(text)
+        updateFormatButton()
+      }
     } catch { feedback.textContent = '文件无法读取，请检查 UTF-8 编码' }
   }
   const preview = async op => {

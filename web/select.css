@@ -1,0 +1,149 @@
+/* Keep the native control as the only form value and keyboard focus target. */
+:is(#music-page, #video-page, .manager) select:not([multiple]) {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' stroke='%2308756b' fill='none' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid #cadad7;
+  border-radius: 12px;
+  background: var(--paper) var(--chevron) right 11px center / 16px 16px no-repeat;
+  box-shadow: 0 1px 2px #1633420a, 0 3px 7px #16334205;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .16s, box-shadow .16s;
+}
+
+#video-page #v-list select {
+  min-height: 38px;
+  padding-block: 7px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+:is(#music-page, #video-page, .manager) select:enabled:hover {
+  border-color: #7cbcb2;
+  box-shadow: 0 2px 6px #0b695b12;
+}
+
+:is(#music-page, #video-page, .manager) select:is(:focus-visible, :open) {
+  border-color: var(--teal);
+  outline: 3px solid #087b702b;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+:is(#music-page, #video-page, .manager) select:disabled {
+  color: var(--muted);
+  background-color: #f2f5f4;
+  border-color: var(--line);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: .72;
+}
+
+/* Native pickers open in the top layer, including inside the scrolling editor. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  :is(#music-page, #video-page, .manager) select:not([multiple], [hidden]) {
+    appearance: base-select;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding-right: 10px;
+    background-image: none;
+  }
+
+  select::picker-icon {
+    content: "";
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    background: var(--chevron) center / contain no-repeat;
+    transition: transform .16s ease;
+  }
+  select:open::picker-icon { transform: rotate(180deg); }
+
+  select::picker(select) {
+    appearance: base-select;
+    margin-block: 5px;
+    padding: 5px;
+    max-width: calc(100vw - 16px);
+    max-height: min(340px, 46dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #adcbc6 transparent;
+    background: var(--paper);
+    border: 1px solid #d4e3df;
+    border-radius: 15px;
+    box-shadow: 0 14px 36px #142c401a, 0 3px 8px #142c400c;
+    color: var(--ink);
+  }
+
+  select option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    min-height: 38px;
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select option:enabled:hover { background: #f1f6f5; }
+  select option:checked {
+    background: #e0f5ee;
+    color: #07675e;
+    font-weight: 600;
+  }
+  select option:checked:hover { background: #d4efe6; }
+  select option:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+  select option:disabled { color: var(--muted); cursor: not-allowed; opacity: .65; }
+  select option:not(:checked)::checkmark { display: none; }
+  select option:checked::checkmark {
+    content: "";
+    order: 1;
+    margin-inline-start: auto;
+    margin-inline-end: 3px;
+    flex: none;
+    width: 7px;
+    height: 12px;
+    border: solid var(--teal);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+
+@media (max-width: 650px), (pointer: coarse) {
+  :is(#music-page, #video-page, .manager) select:not([multiple]),
+  #video-page #v-list select,
+  select option:not([hidden]) { min-height: 44px; }
+}
+
+@media (max-width: 650px) {
+  :is(#music-page, #video-page, .manager) select:not([multiple]),
+  #video-page #v-list select { font-size: 16px; padding-left: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#music-page, #video-page, .manager) select:not([multiple]) { transition: none; }
+  select::picker-icon { transition: none; }
+}
+
+@media (forced-colors: active) {
+  :is(#music-page, #video-page, .manager) select:not([multiple], [hidden]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline: 8px;
+  }
+}
