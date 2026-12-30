@@ -6,11 +6,6 @@
       "api": "https://hhzyapi.com/api.php/provide/vod/",
       "detail": "https://huohuzy.com/"
     },
-    "juliang.app": {
-      "name": "🎬巨量资源",
-      "api": "https://api.juliang.live/api/provide/vod/",
-      "detail": "https://juliang.app/"
-    },
     "tyyszy.com": {
       "name": "🎬天涯资源",
       "api": "https://ty.tyyszy5.com/api.php/provide/vod/",
