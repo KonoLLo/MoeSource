@@ -2,6 +2,7 @@ node_modules/
 .moemedia-test-*/
 dist/
 .env*
+.dev.vars*
 .DS_Store
 *.log
 *.tmp

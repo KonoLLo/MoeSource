@@ -1,0 +1,43 @@
+import { music } from './music.js'
+import { video } from './video.js'
+import config from '../sources/video.json' with { type: 'json' }
+
+const videoPaths = new Set(['/tv','/proxy','/video/index.json'])
+const musicPaths = new Set(['/api','/music'])
+const status = (code, message) => Response.json({error:message},{status:code})
+
+async function dispatch(request, env, ctx) {
+  const {pathname,searchParams} = new URL(request.url)
+  if (request.method === 'OPTIONS') return new Response(null,{status:204})
+  if (!['GET','HEAD'].includes(request.method)) return status(405,'仅支持 GET 和 HEAD')
+  if (pathname === '/health') return Response.json({ok:true,music:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
+  if (musicPaths.has(pathname)) return music(request,env,ctx)
+  if (videoPaths.has(pathname) || (pathname === '/' && (searchParams.has('url') || searchParams.has('format')))) {
+    const proxy = pathname === '/proxy' || searchParams.has('url') ||
+      ['1','3','proxy','proxy-base58'].includes(searchParams.get('format'))
+    // A missing secret must never turn an authenticated proxy into an open one.
+    if (proxy && !env.ACCESS_TOKEN) return status(503, '尚未配置视频代理令牌')
+    return video(request, proxy ? env : {}, ctx, config)
+  }
+  if (env.SITE_URL && ['/', '/novel/index.json', '/comic/index.json'].includes(pathname))
+    return Response.redirect(new URL(pathname.slice(1),env.SITE_URL).href,302)
+  return status(404,'未找到接口')
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    let result
+    try { result = await dispatch(request, env, ctx) }
+    catch { result = status(502, '上游暂时不可用') }
+    const headers = new Headers(result.headers)
+    headers.set('Access-Control-Allow-Origin','*')
+    headers.set('Access-Control-Allow-Methods','GET, HEAD, OPTIONS')
+    headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
+    headers.set('Access-Control-Max-Age','3600')
+    headers.set('X-Content-Type-Options','nosniff')
+    headers.set('Referrer-Policy','no-referrer')
+    headers.set('Content-Security-Policy',"default-src 'none'; sandbox")
+    if (!headers.has('Cache-Control')) headers.set('Cache-Control','private, no-store')
+    return new Response(request.method === 'HEAD' ? null : result.body,{status:result.status, headers})
+  }
+}
