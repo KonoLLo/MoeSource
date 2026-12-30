@@ -45,6 +45,26 @@ test('歌单使用当前站点生成可验证回调，忽略外部 Cookie 和随
   assert.equal(init.headers.get('Authorization'), null)
 })
 
+test('网易云单曲查询与签名播放回调都使用平台 Cookie，响应不包含账号凭据', async t => {
+  const secret = 'MUSIC_U=fixture-user; __csrf=fixture-csrf'
+  const env = { METING_COOKIE_NETEASE: secret, METING_TOKEN: 'local-test-key' }
+  const upstream = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.origin, 'https://music.163.com')
+    assert.equal(options.headers.get('Cookie'), secret)
+    return Response.json(url.pathname.includes('/song/detail')
+      ? { songs: [netease] }
+      : { data: [{ url: 'https://m701.music.126.net/sample.mp3' }] })
+  })
+  const result = await request('/api?server=netease&type=song&id=88', env)
+  const raw = await result.text()
+  assert.equal(result.status, 200)
+  assert.doesNotMatch(raw, /fixture-user|fixture-csrf/)
+  const playback = await music(new Request(JSON.parse(raw)[0].url), env)
+  assert.equal(playback.status, 302)
+  assert.equal(playback.headers.get('location'), 'https://m701.music.126.net/sample.mp3')
+  assert.equal(upstream.mock.callCount(), 2)
+})
+
 test('默认搜索、歌手、专辑和单曲采用一致格式', async t => {
   t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ songs: [netease], hotSongs: [netease], result: { songs: [netease] } }))

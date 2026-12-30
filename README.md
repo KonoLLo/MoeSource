@@ -28,7 +28,12 @@
 | 完整视频源 | `/video/index.json` | 原始配置，含成人分级来源 |
 | 代理订阅 | `/tv?source=jin18&format=1&token=你的令牌` | 建议在视频页生成和复制，切勿公开带令牌的链接 |
 
-**音乐。** 选择平台、查询类型，填入歌曲、歌单、专辑、歌手 ID 或搜索词，点「测试接口」。歌曲列表可试听，也可打开封面和歌词。支持 `netease`、`tencent`、`kugou`、`baidu`、`kuwo` 五种平台参数。上游的地区、登录及播放权限会影响结果。可以为需要登录的平台单独添加 `METING_COOKIE_NETEASE` 等 Secret。默认不启动 Cookie 刷新任务。
+**音乐。** 选择平台、查询类型，填入歌曲、歌单、专辑、歌手 ID 或搜索词，点「测试接口」。歌曲列表可试听，也可打开封面和歌词。支持 `netease`、`tencent`、`kugou`、`baidu`、`kuwo` 五种平台参数。上游的地区、登录及播放权限会影响结果。
+
+> [!WARNING]
+> **音乐接口默认公开。** `METING_TOKEN` 用于回调签名，`ACCESS_TOKEN` 只保护视频代理。两者都不限制谁能请求歌曲列表并获取播放链接。配置会员 Cookie 前，请先限制音乐接口的访问范围，避免访客借用你的账号权益。
+
+自用实例可在 Worker 的「设置 → 变量和机密」中添加 [Secret](https://developers.cloudflare.com/workers/configuration/secrets/)。网易云用 `METING_COOKIE_NETEASE`，QQ 音乐用 `METING_COOKIE_TENCENT`。值填该平台的 Cookie 字符串，不带 `Cookie:` 前缀。各平台独立配置，过期后要手动更新。不要将 Cookie 填入页面的代理令牌框、分享链接或 GitHub 仓库。会员登录也不能保证每首歌都能完整播放。
 
 **视频。** 选择订阅范围后，可直接复制 JSON 或 Base58 地址。填入自己的 `ACCESS_TOKEN` 再点「检测当前列表」，浏览器会比较直连与代理返回的影片列表。「智能分流」优先直连，仅在直连失败而代理成功时建议转发。每个源也能单独指定连接方式。检测只在点击时运行，分流选择保存在本机。改完选择请重新复制订阅链接。
 
