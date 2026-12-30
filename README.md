@@ -1,37 +1,102 @@
 <p align="center"><img src="web/mark.svg" width="62" alt=""></p>
 <h1 align="center">MoeSource</h1>
-<p align="center">Meting 音乐接口 · 视频源检测与转发 · 小说和漫画订阅</p>
+<p align="center">Meting 音乐接口 · 视频源检测与转发 · Bangumi 番剧代理 · 小说和漫画订阅</p>
 <p align="center">
   <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/KonoLLo/MoeSource"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
 </p>
-<p align="center"><a href="https://konollo.github.io/MoeSource/#music">音乐</a>　·　<a href="https://konollo.github.io/MoeSource/#video">视频</a>　·　<a href="https://konollo.github.io/MoeSource/#reading">小说与漫画</a></p>
+<p align="center"><a href="https://konollo.github.io/MoeSource/#music">音乐</a>　·　<a href="https://konollo.github.io/MoeSource/#video">视频</a>　·　<a href="https://konollo.github.io/MoeSource/#bangumi">番剧</a>　·　<a href="https://konollo.github.io/MoeSource/#reading">小说与漫画</a></p>
 
-## 公开订阅
+## 直接订阅
 
-复制链接到客户端即可使用，无需部署。
+只想导入源，复制下面的链接就能用。音乐、视频转发和番剧代理需要[部署自己的 Worker](#部署到-cloudflare)。
 
-| 类型 | 订阅地址 |
-| --- | --- |
-| 小说 | [阅读书源](https://konollo.github.io/MoeSource/novel/index.json) |
-| 漫画 | [Venera 漫画源](https://konollo.github.io/MoeSource/comic/index.json) |
-| 视频 | [普通版](https://konollo.github.io/MoeSource/video/standard.json) · [精简版](https://konollo.github.io/MoeSource/video/lite.json) · [完整版](https://konollo.github.io/MoeSource/video/full.json) |
+| 订阅 | 地址 | 说明 |
+| --- | --- | --- |
+| 小说 | [阅读书源](https://konollo.github.io/MoeSource/novel/index.json) | 一个 JSON 合集 |
+| 漫画 | [Venera 漫画源](https://konollo.github.io/MoeSource/comic/index.json) | 订阅清单，客户端按需下载脚本 |
+| 普通视频源 | [standard.json](https://konollo.github.io/MoeSource/video/standard.json) | 排除成人和停用源 |
+| 精简视频源 | [lite.json](https://konollo.github.io/MoeSource/video/lite.json) | 仅排除停用源，含成人内容 |
+| 完整视频源 | [full.json](https://konollo.github.io/MoeSource/video/full.json) | 仓库中的全部源 |
 
-视频普通版排除成人和停用源，精简版只排除停用源。需要 Base58 时，把视频链接末尾的 `.json` 换成 `.txt`。
+**导入 MoeBLog** 时，进入「后台 → 媒体资源」，选小说源、漫画源或视频源，点「订阅管理 → 添加订阅」。填写名称和完整的 JSON 地址，保存后点「检查更新」，勾选需要的源再确认导入。只想下载一个书源，可以在[源清单](https://konollo.github.io/MoeSource/#reading)里搜索名称，点「下载」。
 
 ## 部署到 Cloudflare
 
-使用音乐接口或视频代理时，点击上方 **Deploy to Cloudflare**。在 Worker 的「设置 → 变量和机密」中添加三个不同的 Secret，部署后打开自己的 `workers.dev` 地址。
+1. 点击上方 **Deploy to Cloudflare**，授权 GitHub，选择自己的仓库名。构建命令用 `npm run build`，部署命令用 `npm run deploy`。无需创建 KV、D1 或 R2。
+2. 在部署向导里填写下表的值。若向导没显示，打开 Worker 的「设置 → 变量和机密 → 添加」，类型选 [Secret](https://developers.cloudflare.com/workers/configuration/secrets/)，填好后点击部署。
+3. 打开分配给你的 `workers.dev` 地址即可使用。也可以在上方的在线工具里填入自己的 Worker 根地址，点「连接」。
 
-| Secret | 用途 |
+| Secret | 怎么填 |
 | --- | --- |
-| `ACCESS_TOKEN` | 视频代理令牌 |
-| `METING_TOKEN` | 音乐播放、封面和歌词链接签名 |
-| `METING_PASSWORD` | 解锁 Meting 页面 |
+| `ACCESS_TOKEN` | 随机生成的视频代理令牌，用于视频页的「代理令牌」。留空时只用直连 |
+| `METING_TOKEN` | 另生成一个随机密钥，Worker 用它签发播放、封面和歌词链接 |
+| `METING_PASSWORD` | 自己设的音乐页面口令。留空或与前两个值重复时，页面无法解锁 |
 
-**口令只锁页面。** `/api` 和 `/music` 仍公开，配置会员 Cookie 后，访客也可能使用你的会员权益。
+## 音乐与会员 Cookie
 
-## 更新源
+打开「音乐」，输入 `METING_PASSWORD`。选择「网易云音乐 → 单曲」，填 `347230`，点「测试接口」试听。也可以选歌单、专辑、歌手并填对应 ID，或选「搜索」输入歌名。点「复制链接」得到单曲地址，示例如下。
 
-在「小说与漫画 → 管理源」增删书源，或直接修改 [小说](sources/novel)、[漫画](sources/comic) 和 [视频](sources/video.json) 文件。提交到 `main` 后，构建成功就会更新订阅。请勿把口令、令牌或 Cookie 提交到仓库。
+```text
+https://moesource.example.workers.dev/api?server=netease&type=song&id=347230
+```
+
+**接入 MoeBLog** 时，在「后台 → 服务与扩展 → 扩展服务 → 音乐播放器」的 Meting API 一栏填自己的 Worker 根地址加 `/api`。再选平台、类型并填 ID。例如播放网易云歌单，类型选「歌单」，ID 填歌单网址中的数字。链接里写死的参数会优先于后台选项。
+
+### 配置会员 Cookie（可选）
+
+> [!WARNING]
+> 口令只锁音乐页面，`/api` 和 `/music` 仍然公开。配置会员 Cookie 后，其他人也可能通过接口使用你的会员权益。公开实例建议留空。
+
+| 平台 | 接口参数 `server` | Worker Secret |
+| --- | --- | --- |
+| 网易云音乐 | `netease` | `METING_COOKIE_NETEASE` |
+| QQ 音乐 | `tencent` | `METING_COOKIE_TENCENT` |
+| 酷狗音乐 | `kugou` | `METING_COOKIE_KUGOU` |
+| 酷我音乐 | `kuwo` | `METING_COOKIE_KUWO` |
+| 百度音乐 | `baidu` | `METING_COOKIE_BAIDU` |
+
+1. 登录自己的音乐平台网页版，在浏览器开发者工具的「网络」中找到该平台的歌曲请求，查看请求标头中的 `Cookie`。
+2. 在 Worker 中添加对应的 Secret，只粘贴 `Cookie` 右侧的一整行值，保留分号。例如网易云的格式是 `MUSIC_U=示例值; __csrf=示例值`。不要带 `Cookie:` 前缀，也不要把值放进链接、博客设置或仓库。
+3. 部署后用同一首原本只能试听的歌测试，确认能否播放到试听片段之后。Cookie 过期时更新同名 Secret。能否完整播放仍取决于账号权限、地区和平台接口。
+
+## 视频检测与转发
+
+1. 打开「视频」，选择订阅范围和输出格式。MoeBLog 选 **JSON**，需要 Base58 的客户端选 **Base58**。
+2. 先试「直连」。有源无法访问时，填入 `ACCESS_TOKEN`，点「检测当前列表」或单个源旁的「检测」，比较直连和代理结果。
+3. 选「智能分流」，自动模式下只有直连失败、代理成功的源才走 Worker。也能逐个指定直连或代理，或选择「全部代理」。
+4. 点「复制订阅地址」导入客户端。分流选择保存在当前浏览器，调整后要重新复制。**带令牌的地址只供自己使用。**
+
+检测只检查源能否返回影片列表。Worker 转发视频接口请求，视频流仍由播放器直接加载。
+
+## Bangumi 番剧代理
+
+打开「番剧」，点「测试日历」查看一周放送数量。输入条目 ID（例如 `12`）点「查询」，可以同时检查条目详情和封面。
+
+点「复制地址」，得到类似 `https://moesource.example.workers.dev/bangumi` 的基址。把示例中的域名换成自己的，末尾保留 `/bangumi`，无需追加 `/calendar`。
+
+- **MoeBLog** 在「扩展服务 → 番剧时刻表」把基址填入「Bangumi 接口地址」。需要转发封面时，「番剧封面代理」也填同一个地址。
+- **MoonTVPlus** 在「动漫数据源配置」选择「自定义 Base URL」，把基址填入「Bangumi Base URL」。需要时也填入「Bangumi 图片 Base URL」。
+
+<details>
+<summary>手动调用 Bangumi 接口</summary>
+
+以下路径均相对于自己的 Worker 根地址。
+
+| 请求 | 用途 |
+| --- | --- |
+| `GET /bangumi/calendar` | 一周放送日历 |
+| `GET /bangumi/v0/subjects/12` | 条目详情 |
+| `GET /bangumi/https://lain.bgm.tv/…` | 在基址后拼接完整的 Bangumi 封面网址 |
+| `POST /bangumi/v0/search/subjects` | 发送 JSON 请求体 `{"keyword":"星际牛仔"}` 搜索条目 |
+
+只转发公开数据，不转发账号 Cookie 或登录令牌。日历、条目详情和图片的边缘缓存时间分别设为 30 分钟、6 小时和 30 天。搜索请求不缓存。
+
+</details>
+
+## 维护自己的源
+
+在自己部署的页面打开「小说与漫画 → 管理源」，上传或粘贴单个文件。修改和删除已有源时，点清单里的「编辑」。预览后使用只授权该仓库、具有 [Contents 读写权限](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)的 [GitHub 细粒度令牌](https://github.com/settings/personal-access-tokens/new)确认提交。
+
+也可以直接改仓库里的 [小说 JSON](sources/novel)、[漫画 JS](sources/comic) 或 [视频配置](sources/video.json)。更新漫画时保留 `key` 并递增 `version`。提交到 `main` 并构建成功后，在客户端刷新**自己部署的订阅地址**即可。
 
 源文件版权归各自作者所有，使用前请核对授权。

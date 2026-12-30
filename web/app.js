@@ -21,8 +21,8 @@ function setupOrigin() {
   clear.hidden = !saved;
   input.value = catalog.apiOrigin;
   note.textContent = catalog.apiOrigin
-    ? '音乐和视频代理将使用以上地址，连接前请确认它是你自己的服务。'
-    : '这是静态订阅页。音乐和视频代理需要连接你的 Worker。也可以部署后直接打开 Worker 首页。';
+    ? '音乐接口、视频和番剧代理将使用以上地址，连接前请确认它是你自己的服务。'
+    : '这是静态订阅页。音乐接口、视频和番剧代理需要连接你的 Worker。也可以部署后直接打开 Worker 首页。';
   clear.onclick = () => {
     try { localStorage.removeItem(storageKey); location.reload(); }
     catch { note.textContent = '浏览器不允许修改本地存储。'; }
@@ -67,7 +67,7 @@ function localURL(path) {
 
 async function copyAddress(link, label) {
   try {
-    await navigator.clipboard.writeText(link.href);
+    await navigator.clipboard.writeText(link.href ?? link.textContent);
   } catch {
     const selection = window.getSelection();
     selection.selectAllChildren(link);
@@ -147,7 +147,12 @@ function renderList() {
 }
 
 const sections = Array.from(byId('sections').querySelectorAll('a'));
-const titles = { music: '音乐接口', video: '视频接口', reading: '源订阅' };
+const titles = { music: '音乐接口', video: '视频接口', bangumi: '番剧代理', reading: '源订阅' };
+const mount = {
+  music: () => import('./music.js').then(m => m.mountMusic(catalog, copyAddress)),
+  video: () => import('./video.js').then(m => m.mountVideo(byId('video-page'), catalog)),
+  bangumi: () => import('./bangumi.js').then(m => m.mountBangumi(catalog, copyAddress)),
+};
 const mounted = {};
 
 function route() {
@@ -165,10 +170,7 @@ function route() {
   byId('connect-api').hidden = !catalog?.pages || page === 'reading';
   if (!catalog || page === 'reading' || mounted[page]) return;
   const target = byId(page + '-page');
-  const pending = page === 'music'
-    ? import('./music.js').then(m => m.mountMusic(catalog, copyAddress))
-    : import('./video.js').then(m => m.mountVideo(target, catalog));
-  mounted[page] = pending.catch(() => {
+  mounted[page] = mount[page]().catch(() => {
     const error = document.createElement('p');
     error.setAttribute('role', 'alert');
     error.textContent = '页面加载失败，请刷新后重试。';

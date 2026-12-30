@@ -32,6 +32,13 @@ jobs:
           }
           const health=await (await get('/health')).json()
           assert.equal(health.ok,true)
+          assert.equal(health.bangumi,true)
+          const service=await (await get('/bangumi')).json()
+          assert.equal(service.apiBaseUrl,origin+'/bangumi')
+          assert.equal(service.imageBaseUrl,service.apiBaseUrl)
+          const days=await (await get('/bangumi/calendar')).json()
+          assert.ok(Array.isArray(days) && days.length===7 && days.every(day=>Array.isArray(day.items)))
+          console.log('Bangumi weekdays',days.length)
           const video=await (await get('/tv?format=0')).json()
           console.log('Video sources',Object.keys(video.api_site).length)
           assert.equal(Object.keys(video.api_site).length,health.video)

@@ -1,5 +1,6 @@
 import { music } from './music.js'
 import { unlockPanel } from './music/access.js'
+import { bangumi, isBangumiRoute } from './bangumi.js'
 import { video, videoSources } from './video.js'
 import config from '../sources/video.json' with { type: 'json' }
 
@@ -8,12 +9,13 @@ const videoFiles = new Set(videoSources.flatMap(name => ['/video/'+name+'.json',
 const musicPaths = new Set(['/api','/music'])
 const status = (code, message) => Response.json({error:message},{status:code})
 
-async function dispatch(request, env, ctx) {
-  const {pathname,searchParams} = new URL(request.url)
+async function dispatch(request, env, ctx, url, isBangumi) {
+  const {pathname,searchParams} = url
   if (request.method === 'OPTIONS') return new Response(null,{status:204})
+  if (isBangumi) return bangumi(request,url)
   if (pathname === '/music/unlock') return unlockPanel(request,env)
   if (!['GET','HEAD'].includes(request.method)) return status(405,'仅支持 GET 和 HEAD')
-  if (pathname === '/health') return Response.json({ok:true,music:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
+  if (pathname === '/health') return Response.json({ok:true,music:true,bangumi:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
   if (musicPaths.has(pathname)) return music(request,env,ctx)
   if (videoPaths.has(pathname) || (pathname === '/' && (searchParams.has('url') || searchParams.has('format')))) {
     const proxy = pathname === '/proxy' || searchParams.has('url') ||
@@ -33,15 +35,17 @@ async function dispatch(request, env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url)
+    const isBangumi = isBangumiRoute(url)
     let result
-    try { result = await dispatch(request, env, ctx) }
+    try { result = await dispatch(request, env, ctx, url, isBangumi) }
     catch { result = status(502, '上游暂时不可用') }
     const headers = new Headers(result.headers)
     const page = result.headers.get('content-type')?.startsWith('text/html')
     if (!page) {
       headers.set('Access-Control-Allow-Origin','*')
-      headers.set('Access-Control-Allow-Methods',new URL(request.url).pathname === '/music/unlock'
-        ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS')
+      headers.set('Access-Control-Allow-Methods',isBangumi ? 'GET, HEAD, POST, OPTIONS'
+        : url.pathname === '/music/unlock' ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS')
       headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
       headers.set('Access-Control-Max-Age','3600')
       headers.set('Content-Security-Policy',"default-src 'none'; sandbox")

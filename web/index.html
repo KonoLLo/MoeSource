@@ -5,13 +5,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https: data:; media-src 'self' https:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f6">
-  <meta name="description" content="通过 MoeSource 生成音乐 API 链接、测试视频接口，或订阅和下载小说源与漫画源。">
+  <meta name="description" content="通过 MoeSource 生成音乐 API 链接、测试视频接口、配置 Bangumi 番剧代理，或订阅和下载小说源与漫画源。">
   <title>源订阅 · MoeSource</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./manage.css">
   <link rel="stylesheet" href="./music.css">
   <link rel="stylesheet" href="./video.css">
+  <link rel="stylesheet" href="./bangumi.css">
   <link rel="stylesheet" href="./controls.css">
   <link rel="stylesheet" href="./select.css">
   <script type="module" src="./app.js"></script>
@@ -31,6 +32,11 @@
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 9 5 3-5 3Z"/>
           </svg>视频
+        </a>
+        <a href="#bangumi">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="6" width="20" height="15" rx="4"/><path d="m8 2 4 4 4-4m-8 9v4m8-4v4"/>
+          </svg>番剧
         </a>
         <a href="#reading">
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
@@ -127,6 +133,68 @@
       <div id="music-content" hidden></div>
     </section>
     <section id="video-page" hidden></section>
+    <section id="bangumi-page" hidden>
+      <h1>番剧代理</h1>
+      <div class="bgm-address">
+        <svg class="bgm-tv" viewBox="0 0 200 124" aria-hidden="true" fill="none" stroke="#173947" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path fill="#b5e5d6" stroke="none" d="M24 59C18 21 74 11 107 19s51-1 66 27-18 64-66 62C57 105 31 110 24 59Z"/>
+          <ellipse cx="104" cy="114" rx="62" ry="5" fill="#90cebf" stroke="none"/>
+          <g transform="rotate(-6 100 69)">
+            <path d="M99 34 78 8m21 26 23-21"/>
+            <g fill="#ff9a58">
+              <circle cx="78" cy="8" r="3.5"/><circle cx="122" cy="13" r="3.5"/>
+              <path d="M58 100v9q5 4 14 0l2-9m48 0 2 9q7 3 14 0v-9M88 34a12 9 0 1 1 24 0Z"/>
+            </g>
+            <rect x="47" y="33" width="112" height="70" rx="14" fill="#168579"/>
+            <rect x="39" y="33" width="112" height="70" rx="14" fill="#73cebb"/>
+            <rect x="48" y="42" width="73" height="52" rx="11" fill="#fffaf0"/>
+            <circle cx="136" cy="54" r="7" fill="#ffb151"/><path d="m133 57 6-6m-8 24h10m-10 6h10m-10 6h10"/>
+            <path d="m68 60 10 6-10 4m34-10-10 6 10 4m-23 5q6 8 12 0" stroke-width="3.5"/>
+            <path stroke="#ff955c" stroke-width="4" d="M63 75h5m34 0h5"/>
+          </g>
+          <path fill="#ffc260" d="M169 8q1 9 10 10-9 2-10 11-1-9-10-11 9-1 10-10ZM22 80q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Z"/>
+          <path d="m26 43-9-6m8 13-13-2m163 23h11m-5.5-5.5v11"/>
+        </svg>
+        <h2>Bangumi 代理地址</h2>
+        <p>在 MoeBLog 后台的「扩展服务 → 番剧时刻表」，将下方地址分别填入「Bangumi 接口地址」和「番剧封面代理」。</p>
+        <div class="bgm-link">
+          <code id="bgm-base">请先在上方连接自己的 Worker。</code>
+          <button type="button" id="bgm-copy" disabled>复制地址</button>
+        </div>
+      </div>
+      <div class="bgm-tools">
+        <section>
+          <h2>放送日历</h2>
+          <button type="button" id="bgm-calendar" disabled>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v5m8-5v5M3 11h18m-13 5h2m4 0h2"/>
+            </svg>测试日历
+          </button>
+          <p role="status" id="bgm-calendar-status">测试接口，查看一周内每天播出的番剧数量。</p>
+          <ul id="bgm-week"></ul>
+        </section>
+        <section>
+          <h2>条目查询</h2>
+          <form id="bgm-form">
+            <input id="bgm-id" type="text" inputmode="numeric" aria-label="Bangumi 条目 ID" placeholder="输入数字条目 ID" autocomplete="off" spellcheck="false" disabled>
+            <button type="submit" id="bgm-search" disabled>
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+              </svg>查询
+            </button>
+          </form>
+          <p role="status" id="bgm-subject-status">输入条目网址末尾的数字，查询详情并预览代理封面。</p>
+          <div id="bgm-subject" hidden>
+            <img id="bgm-cover" hidden alt="条目封面" referrerpolicy="no-referrer">
+            <div>
+              <h3 id="bgm-title"></h3>
+              <p id="bgm-meta"></p>
+              <p id="bgm-image-status" role="status"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
   </main>
   <div id="notice" role="status"></div>
   <template id="feed-template">
