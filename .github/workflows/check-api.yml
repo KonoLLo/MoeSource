@@ -1,6 +1,11 @@
 name: Check public API
 on:
   workflow_dispatch:
+    inputs:
+      worker:
+        description: 'Worker 地址，如 https://moesource.example.workers.dev'
+        required: true
+        type: string
 permissions: {}
 jobs:
   smoke:
@@ -9,11 +14,15 @@ jobs:
     steps:
       - name: Check the deployed Worker and public media interfaces
         env:
-          BASE: ${{ vars.MEDIA_API_ORIGIN || 'https://moemedia-api.hidekk.workers.dev' }}
+          BASE: ${{ inputs.worker }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict'
-          const origin = new URL(process.env.BASE).origin
+          const api = new URL(process.env.BASE)
+          assert.equal(api.protocol, 'https:')
+          assert.match(api.hostname, /^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/)
+          assert.equal(api.port + api.username + api.password, '')
+          const origin = api.origin
           async function get(path, expected = 200) {
             const res = await fetch(origin + path, {redirect:'manual', signal:AbortSignal.timeout(15000)})
             console.log(path.split('?')[0], res.status)

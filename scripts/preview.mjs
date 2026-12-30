@@ -8,11 +8,11 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
 const port = Number(process.env.PORT || 4175)
 createServer(async(req, res) => {
   try {
-    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/MoeMedia-API\//,'/')
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/MoeSource\//,'/')
     const file = resolve(dist, '.' + (path === '/' ? '/index.html' : path))
     if (!file.startsWith(resolve(dist) + sep) || !types[extname(file)]) throw new Error()
     const data = await readFile(file)
     res.writeHead(200, { 'Content-Type':types[extname(file)] + '; charset=utf-8', 'Cache-Control':'no-store' })
     res.end(data)
   } catch { res.writeHead(404); res.end() }
-}).listen(port,'127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/MoeMedia-API/'))
+}).listen(port,'127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/MoeSource/'))

@@ -1,16 +1,47 @@
 <p align="center"><img src="web/mark.svg" width="62" alt=""></p>
-<h1 align="center">MoeMedia</h1>
-<p align="center">小说与漫画源订阅</p>
-<p align="center"><a href="https://konollo.github.io/MoeMedia-API/">打开订阅页</a>　·　<a href="https://konollo.github.io/MoeMedia-API/novel/index.json">小说源 JSON</a>　·　<a href="https://konollo.github.io/MoeMedia-API/comic/index.json">漫画源 JSON</a>　·　<a href="https://github.com/KonoLLo/MoeMedia-API/actions/workflows/pages.yml">发布记录</a></p>
+<h1 align="center">MoeSource</h1>
+<p align="center">音乐接口、视频源检测与转发、小说和漫画订阅</p>
+<p align="center">
+  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/KonoLLo/MoeSource"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
+</p>
+<p align="center"><a href="https://konollo.github.io/MoeSource/#music">音乐</a>　·　<a href="https://konollo.github.io/MoeSource/#video">视频</a>　·　<a href="https://konollo.github.io/MoeSource/#reading">小说与漫画</a>　·　<a href="https://github.com/KonoLLo/MoeSource/actions/workflows/pages.yml">发布记录</a></p>
+
+## 部署到 Cloudflare Workers
+
+1. 登录要部署的 Cloudflare 账号，点击上方 **Deploy to Cloudflare**。授权 GitHub，在自己的账号下选择一个尚未占用的仓库名。Worker 名称默认是 `moesource`。
+2. 在部署表单里设置两个不同的随机密钥。将 `ACCESS_TOKEN` 留给视频代理，`METING_TOKEN` 用于音乐播放、封面和歌词链接签名。不要把密钥写进仓库。
+3. 确认项目根目录是仓库根目录，构建命令为 `npm run build`，部署命令为 `npm run deploy` 或 `npx wrangler deploy`。部署完成后，直接访问分配给你的 `workers.dev` 地址。网页、订阅和 API 都在这个 Worker 上，无需额外开通 GitHub Pages、KV、D1 或 R2。
+
+若向导未提示填写密钥，在 Worker 的「设置 → 变量和机密」中以 Secret 类型补充。未设置 `ACCESS_TOKEN` 时，直连订阅可用，视频转发保持关闭。打开 `/health`，确认 `ok` 和 `proxy` 均为 `true`。
+
+部署后改动自己的仓库，Workers Builds 会跟随连接的生产分支发布。网页右上角的 GitHub 链接应指向自己的仓库。若构建环境无法识别仓库地址，可在**构建变量**中设置 `MOESOURCE_REPOSITORY`，值为 `用户名/仓库名`。
+
+项目的 [GitHub Pages 入口](https://konollo.github.io/MoeSource/)可直接使用公开订阅。在静态入口测试音乐或视频转发时，先填入自己的 Worker 地址并连接。地址仅保存在当前浏览器，也可以直接打开自己部署的 Worker 首页。
+
+## 音乐和视频
+
+| 用途 | 相对于 Worker 首页的路径 | 说明 |
+|---|---|---|
+| 音乐 | `/api?server=netease&type=song&id=347230` | 兼容 Meting，`/music` 也可用 |
+| 普通视频源 | `/video/jin18.json` | 仅普通源 |
+| 精简视频源 | `/video/jingjian.json` | 排除标记停用的源 |
+| 完整视频源 | `/video/index.json` | 原始配置，含成人分级来源 |
+| 代理订阅 | `/tv?source=jin18&format=1&token=你的令牌` | 建议在视频页生成和复制，切勿公开带令牌的链接 |
+
+**音乐。** 选择平台、查询类型，填入歌曲、歌单、专辑、歌手 ID 或搜索词，点「测试接口」。歌曲列表可试听，也可打开封面和歌词。支持 `netease`、`tencent`、`kugou`、`baidu`、`kuwo` 五种平台参数。上游的地区、登录及播放权限会影响结果。可以为需要登录的平台单独添加 `METING_COOKIE_NETEASE` 等 Secret。默认不启动 Cookie 刷新任务。
+
+**视频。** 选择订阅范围后，可直接复制 JSON 或 Base58 地址。填入自己的 `ACCESS_TOKEN` 再点「检测当前列表」，浏览器会比较直连与代理返回的影片列表。「智能分流」优先直连，仅在直连失败而代理成功时建议转发。每个源也能单独指定连接方式。检测只在点击时运行，分流选择保存在本机。改完选择请重新复制订阅链接。
+
+视频配置位于 [sources/video.json](sources/video.json)。`format=0/1/2/3` 分别对应直连 JSON、代理 JSON、直连 Base58 和代理 Base58。旧式 `/?format=…` 与 `/?url=…` 仍可使用。代理只允许配置中列出的接口路径，拒绝上游重定向，不转发视频流。静态订阅的 `.json` 换成 `.txt` 即为 Base58。
 
 ## 使用订阅
 
-在[订阅页](https://konollo.github.io/MoeMedia-API/)复制地址，粘贴到客户端对应的订阅栏。也可以搜索名称、筛选类型，下载单个文件。
+在[订阅页](https://konollo.github.io/MoeSource/)复制地址，粘贴到客户端对应的订阅栏。也可以搜索名称、筛选类型，下载单个文件。
 
 | 类型 | 订阅地址 | 内容 |
 |---|---|---|
-| 小说 | `https://konollo.github.io/MoeMedia-API/novel/index.json` | 阅读格式的书源对象数组 |
-| 漫画 | `https://konollo.github.io/MoeMedia-API/comic/index.json` | Venera 配置列表和同目录下的相对脚本路径 |
+| 小说 | `https://konollo.github.io/MoeSource/novel/index.json` | 阅读格式的书源对象数组 |
+| 漫画 | `https://konollo.github.io/MoeSource/comic/index.json` | Venera 配置列表和同目录下的相对脚本路径 |
 
 在 MoeBLog 后台打开「媒体资源」，选择「小说源」或「漫画源」，进入「订阅管理」。添加对应地址后点「检查更新」，核对差异再选择要应用的源。只想导入一次时，小说可以下载合集，漫画可以使用「订阅导入」。
 
@@ -23,7 +54,7 @@
 1. 点右上角「管理源」新增，或从清单点「编辑」。可以上传文件，也可以直接编辑内容。
 2. 点击「检查并预览」，确认文件和目标分支。删除也有单独的确认步骤。
 3. 使用仅授权本仓库、具有 `Contents: Read and write` 权限的 [GitHub 细粒度令牌](https://github.com/settings/personal-access-tokens/new)提交。令牌只用于当前请求，直接发送到 GitHub，不写入本地存储。也可以点「在 GitHub 管理」，用已登录的 GitHub 账户修改仓库。
-4. 等[发布任务](https://github.com/KonoLLo/MoeMedia-API/actions/workflows/pages.yml)完成，再刷新订阅。遇到文件冲突时先核对最新版本。
+4. 等自己的 Worker 构建完成，再刷新订阅。遇到文件冲突时先核对最新版本。
 
 公开仓库中的所有文件及历史提交均可下载。请勿上传个人 Cookie、密码、令牌、私有接口密钥或包含个人信息的备份。
 
@@ -53,6 +84,6 @@ npm run build
 npm run preview
 ```
 
-浏览器打开 [本地订阅页](http://127.0.0.1:4175/MoeMedia-API/)。本地只预览时无需任何令牌。网页提交操作会写到真实仓库。
+浏览器打开 [本地订阅页](http://127.0.0.1:4175/MoeSource/)。要同时测试 API，复制 `.dev.vars.example` 为 `.dev.vars`，填入自己的本地测试值，运行 `npm run dev:api`。网页提交操作会写到真实仓库。
 
 源文件的版权和原有声明归各自作者所有，使用前请核对相应的许可和源站要求。

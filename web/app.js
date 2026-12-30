@@ -5,6 +5,49 @@ const query = byId('query');
 let catalog;
 let filter = 'all';
 let noticeTimer;
+const storageKey = 'moesource-api:' + location.pathname;
+
+function setupOrigin() {
+  if (!catalog.pages) {
+    catalog.apiOrigin ||= location.origin;
+    return;
+  }
+  const input = byId('origin-url');
+  const note = byId('api-note');
+  const clear = byId('clear-api');
+  let saved;
+  try { saved = localStorage.getItem(storageKey); } catch {}
+  catalog.apiOrigin = saved || catalog.apiOrigin;
+  clear.hidden = !saved;
+  input.value = catalog.apiOrigin;
+  note.textContent = catalog.apiOrigin
+    ? '音乐和视频代理将使用以上地址，连接前请确认它是你自己的服务。'
+    : '这是静态订阅页。音乐和视频代理需要连接你的 Worker。也可以部署后直接打开 Worker 首页。';
+  clear.onclick = () => {
+    try { localStorage.removeItem(storageKey); location.reload(); }
+    catch { note.textContent = '浏览器不允许修改本地存储。'; }
+  };
+  byId('connect-api').onsubmit = async e => {
+    e.preventDefault();
+    const button = byId('set-api');
+    button.disabled = true;
+    try {
+      const url = new URL(input.value.trim());
+      if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+          !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/i.test(url.hostname)) {
+        note.textContent = '请输入自己的 HTTPS workers.dev 地址。';
+        return;
+      }
+      note.textContent = '正在检查 Worker…';
+      const r = await fetch(url.origin + '/health', { redirect:'error', credentials:'omit', signal:AbortSignal.timeout(10000) });
+      const data = await r.json();
+      if (!r.ok || !data.ok || !data.music || typeof data.video !== 'number') throw new Error();
+      localStorage.setItem(storageKey, url.origin);
+      location.reload();
+    } catch { note.textContent = '连接失败，请检查 Worker 地址和网络。当前设置未变。'; }
+    finally { button.disabled = false; }
+  };
+}
 
 function notify(message) {
   const notice = byId('notice');
@@ -32,11 +75,11 @@ async function copyAddress(link, label) {
       if (!document.execCommand('copy')) throw new Error();
       selection.removeAllRanges();
     } catch {
-      notify('已选中订阅地址，请手动复制');
+      notify('已选中链接，请手动复制');
       return;
     }
   }
-  notify(label + '订阅地址已复制');
+  notify(label + '已复制');
 }
 
 async function manage(row) {
@@ -63,7 +106,7 @@ function makeFeed(kind) {
   link.textContent = link.href;
   const copy = feed.querySelector('button');
   copy.setAttribute('aria-label', '复制订阅地址（' + label + '）');
-  copy.addEventListener('click', () => copyAddress(link, label));
+  copy.addEventListener('click', () => copyAddress(link, label + '订阅地址'));
   return feed;
 }
 
@@ -81,6 +124,7 @@ function makeRow(item) {
   download.download = item.file.split('/').pop();
   download.setAttribute('aria-label', '下载 ' + item.name);
   const edit = row.querySelector('button');
+  edit.hidden = !catalog.repo;
   edit.setAttribute('aria-label', '编辑 ' + item.name);
   edit.addEventListener('click', () => manage(item));
   return row;
@@ -102,6 +146,36 @@ function renderList() {
   byId('reset').hidden = !catalog.items.length;
 }
 
+const sections = Array.from(byId('sections').querySelectorAll('a'));
+const titles = { music: '音乐接口', video: '视频接口', reading: '源订阅' };
+const mounted = {};
+
+function route() {
+  const page = sections.find(a => a.hash === location.hash)?.hash.slice(1) || 'reading';
+  document.title = titles[page] + ' · MoeSource';
+  for (const link of sections) {
+    const name = link.hash.slice(1);
+    const section = byId(name + '-page');
+    if (page === name) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    section.hidden = !catalog || page !== name;
+    if (section.hidden) section.querySelectorAll('audio, video').forEach(player => player.pause());
+  }
+  byId('manage').hidden = page !== 'reading' || !catalog?.repo;
+  byId('connect-api').hidden = !catalog?.pages || page === 'reading';
+  if (!catalog || page === 'reading' || mounted[page]) return;
+  const target = byId(page + '-page');
+  const pending = page === 'music'
+    ? import('./music.js').then(m => m.mountMusic(catalog, copyAddress))
+    : import('./video.js').then(m => m.mountVideo(target, catalog));
+  mounted[page] = pending.catch(() => {
+    const error = document.createElement('p');
+    error.setAttribute('role', 'alert');
+    error.textContent = '页面加载失败，请刷新后重试。';
+    target.replaceChildren(error);
+  });
+}
+
 async function load() {
   byId('load-error').hidden = true;
   byId('loading').hidden = false;
@@ -109,11 +183,15 @@ async function load() {
     const response = await fetch('./catalog.json', { cache: 'no-cache' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     catalog = await response.json();
+    setupOrigin();
+    if (catalog.repo) document.querySelector('.repo').href = 'https://github.com/' + catalog.repo;
     renderList();
     byId('feeds').replaceChildren(...Object.keys(labels).map(makeFeed));
     byId('manage').disabled = false;
     byId('library').hidden = false;
+    route();
   } catch {
+    catalog = undefined;
     byId('load-error').hidden = false;
   } finally {
     byId('loading').hidden = true;
@@ -135,4 +213,6 @@ byId('reset').addEventListener('click', () => {
   renderList();
   query.focus();
 });
+window.addEventListener('hashchange', route);
+route();
 load();

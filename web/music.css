@@ -1,0 +1,133 @@
+#music-form {
+  position: relative;
+  padding: 26px;
+  border-radius: 22px;
+  background: #def4ed;
+  border: 1px solid #c7e7dd;
+}
+#music-form > img {
+  position: absolute;
+  width: min(24%, 232px);
+  top: 18px;
+  right: 3%;
+  height: auto;
+}
+#music-form h2 { font-size: 26px; letter-spacing: -.5px; }
+.music-fields {
+  display: grid;
+  width: 72%;
+  grid-template-columns: minmax(134px, 1.2fr) minmax(95px, 1fr) 2fr;
+  gap: 16px;
+  margin: 18px 0 20px;
+}
+.music-fields label { font-weight: 600; min-width: 0; font-size: 14px; }
+.music-fields :is(input, select) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 400;
+  background: white;
+  border-radius: 10px;
+  border: 1px solid #b2d6cb;
+}
+.music-controls, .music-heading { display: flex; align-items: center; gap: 12px; }
+.music-address {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 44px;
+  background: #ffffffbf;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.music-address .glyph { color: var(--teal); }
+#music-url[href] {
+  font: 13px/1.55 Consolas, "SFMono-Regular", monospace;
+  color: var(--ink);
+  user-select: all;
+}
+#music-url[href]:hover, #music-results a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.music-controls button, #music-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  background: var(--teal);
+  color: white;
+  border-radius: 10px;
+  font-weight: 600;
+}
+#music-copy, #music-more { background: white; border: 1px solid #b2d6cb; color: var(--teal); }
+.music-controls button:enabled:hover, #music-more:hover { filter: brightness(.94); }
+.music-heading { margin: 38px 0 16px; }
+.music-heading h2 { font-size: 23px; }
+#music-count { color: var(--muted); }
+#music-status:not(:empty), #music-results:not(:empty) {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  color: var(--muted);
+}
+#music-status { margin: 0; }
+#music-status:not(:empty) { padding: 38px 16px; text-align: center; }
+#music-results {
+  margin: 0;
+  padding: 0;
+  counter-reset: track;
+  list-style: none;
+}
+#music-results li {
+  counter-increment: track;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 30px 1fr minmax(290px, 37%) auto;
+  gap: 18px;
+  padding: 16px 24px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#music-results li::before {
+  content: counter(track, decimal-leading-zero);
+  font: 15px Consolas, monospace;
+}
+#music-results li + li { border-top: 1px solid var(--line); }
+#music-results strong { display: block; color: var(--ink); margin-bottom: 3px; font-size: 16px; }
+#music-results audio { width: 100%; height: 40px; }
+#music-results li > div:last-child { display: flex; gap: 16px; justify-content: end; width: 84px; }
+#music-results a { white-space: nowrap; color: var(--teal); padding-block: 10px; font-weight: 600; }
+#music-more:not([hidden]) { display: flex; margin: 16px auto; }
+#music-more[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  #music-form { padding: 20px 16px 16px; border-radius: 18px; }
+  #music-form h2 { font-size: 23px; }
+  #music-form > img { width: min(42%, 134px); top: 2px; right: 3%; }
+  .music-fields {
+    width: 100%;
+    grid-template-columns: 1.15fr 1fr;
+    margin: 30px 0 14px;
+    gap: 12px;
+  }
+  .music-fields :is(input, select) { font-size: 16px; padding-inline: 8px; }
+  .music-fields label:last-child { grid-column: 1 / -1; }
+  .music-controls { flex-wrap: wrap; }
+  .music-address { flex-basis: 100%; }
+  #music-url[href] { font-size: 12px; }
+  .music-controls button { flex: 1; padding: 0 6px; font-size: 14px; }
+  .music-heading { margin: 26px 0 14px; }
+  .music-heading h2 { font-size: 21px; }
+  #music-results li { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 10px; }
+  #music-results li::before { display: none; }
+  #music-results audio, #music-results li > span { grid-area: 2 / 1 / 3 / -1; }
+}

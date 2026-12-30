@@ -5,6 +5,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { parseSource } from '../lib/source.js'
+import { buildVideoConfig } from '../worker/video.js'
+import bs58 from 'bs58'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const out = join(root, 'dist')
@@ -52,7 +54,14 @@ export async function compile(base) {
 
 async function main() {
   const {items, feeds, downloads} = await compile(root)
-  const repo = process.env.GITHUB_REPOSITORY || 'KonoLLo/MoeMedia-API'
+  let repo = process.env.MOESOURCE_REPOSITORY || process.env.GITHUB_REPOSITORY
+  if (!repo) {
+    try {
+      const origin = execFileSync('git', ['remote','get-url','origin'], {cwd:root, stdio:['ignore','pipe','ignore']}).toString().trim()
+      repo = origin.match(/github\.com[/:]([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/i)?.[1]
+    } catch { /* Static export without git. The public read-only site still works. */ }
+  }
+  if (!repo || !/^[\w-]+\/[\w.-]+$/.test(repo)) repo = ''
   let revision = process.env.GITHUB_SHA
   if (!revision) {
     try { revision = execFileSync('git', ['rev-parse','HEAD'], {cwd:root, stdio:['ignore','pipe','ignore']}).toString().trim() }
@@ -65,7 +74,18 @@ async function main() {
     await mkdir(join(out, dirname(file)),{recursive:true})
     await writeFile(join(out,file),content)
   }
-  await writeFile(join(out, 'catalog.json'), json({repo,branch,revision,feeds,items}))
+  // A Worker deployment serves the UI and API at the same origin.
+  const apiOrigin = process.env.MEDIA_API_ORIGIN ? new URL(process.env.MEDIA_API_ORIGIN).origin : ''
+  const video = JSON.parse(await readFile(join(root,'sources/video.json'),'utf8'))
+  await mkdir(join(out,'video'),{recursive:true})
+  for (const source of ['full','jingjian','jin18']) {
+    const prefix = source === 'full' ? 'index' : source
+    const raw = JSON.stringify(buildVideoConfig(video,{source}))
+    await writeFile(join(out,'video',prefix+'.json'),raw)
+    await writeFile(join(out,'video',prefix+'.txt'),bs58.encode(new TextEncoder().encode(raw)))
+  }
+  const pages = process.env.MOESOURCE_PAGES === 'true'
+  await writeFile(join(out, 'catalog.json'), json({repo,branch,revision,feeds,items,apiOrigin,pages}))
   await cp(join(root, 'web'),out, { recursive:true, filter: p => basename(p) !== 'manage.js' })
   await build({ entryPoints: [join(root,'web/manage.js')], outfile:join(out,'manage.js'),
     bundle:true, format:'esm', platform:'browser', target:'es2022', minify:true })

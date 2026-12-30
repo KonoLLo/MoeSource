@@ -42,7 +42,7 @@ test('reject malformed books, login headers, audio and credentials', () => {
   }
 })
 test('adding, replacing, duplicating and deleting source files changes the generated feeds', async t => {
-  const base = await mkdtemp(join(process.cwd(),'.moemedia-test-'))
+  const base = await mkdtemp(join(process.cwd(),'.moesource-test-'))
   t.after(()=>rm(base,{recursive:true,force:true}))
   for(const name of ['novel','comic']) await mkdir(join(base,'sources',name),{recursive:true})
   const file = join(base,'sources/novel/书屋.json')

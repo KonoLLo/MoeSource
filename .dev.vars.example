@@ -1,0 +1,3 @@
+# Set two different long random values when deploying.
+ACCESS_TOKEN=
+METING_TOKEN=

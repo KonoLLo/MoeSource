@@ -1,5 +1,5 @@
 {
-  "name": "moemedia-api",
+  "name": "moesource",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,8 +9,9 @@
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "preview": "node scripts/preview.mjs",
-    "dev:api": "wrangler dev",
-    "deploy:api": "npm test && wrangler deploy"
+    "dev:api": "npm run build && wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:api": "npm test && npm run build && npm run deploy"
   },
   "devDependencies": {
     "@lezer/javascript": "1.5.8",

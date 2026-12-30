@@ -27,12 +27,15 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+        env:
+          MOESOURCE_PAGES: 'true'
+          MEDIA_API_ORIGIN: ${{ vars.MEDIA_API_ORIGIN }}
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           path: dist
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.repository == 'KonoLLo/MoeSource' || vars.ENABLE_PAGES == 'true')
     needs: build
     runs-on: ubuntu-latest
     permissions:

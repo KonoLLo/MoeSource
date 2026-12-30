@@ -1,13 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "moemedia-api",
+  "name": "moesource",
   "main": "worker/index.js",
   "compatibility_date": "2026-01-15",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "vars": {
-    "SITE_URL": "https://konollo.github.io/MoeMedia-API/"
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/", "/video/index.json"]
   }
 }

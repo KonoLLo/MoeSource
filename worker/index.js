@@ -19,8 +19,11 @@ async function dispatch(request, env, ctx) {
     if (proxy && !env.ACCESS_TOKEN) return status(503, '尚未配置视频代理令牌')
     return video(request, proxy ? env : {}, ctx, config)
   }
-  if (env.SITE_URL && ['/', '/novel/index.json', '/comic/index.json'].includes(pathname))
-    return Response.redirect(new URL(pathname.slice(1),env.SITE_URL).href,302)
+  if (env.ASSETS) {
+    const asset = new URL(request.url)
+    if (pathname === '/') asset.pathname = '/index.html'
+    return env.ASSETS.fetch(new Request(asset, request))
+  }
   return status(404,'未找到接口')
 }
 
@@ -30,13 +33,16 @@ export default {
     try { result = await dispatch(request, env, ctx) }
     catch { result = status(502, '上游暂时不可用') }
     const headers = new Headers(result.headers)
-    headers.set('Access-Control-Allow-Origin','*')
-    headers.set('Access-Control-Allow-Methods','GET, HEAD, OPTIONS')
-    headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
-    headers.set('Access-Control-Max-Age','3600')
+    const page = result.headers.get('content-type')?.startsWith('text/html')
+    if (!page) {
+      headers.set('Access-Control-Allow-Origin','*')
+      headers.set('Access-Control-Allow-Methods','GET, HEAD, OPTIONS')
+      headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
+      headers.set('Access-Control-Max-Age','3600')
+      headers.set('Content-Security-Policy',"default-src 'none'; sandbox")
+    }
     headers.set('X-Content-Type-Options','nosniff')
     headers.set('Referrer-Policy','no-referrer')
-    headers.set('Content-Security-Policy',"default-src 'none'; sandbox")
     if (!headers.has('Cache-Control')) headers.set('Cache-Control','private, no-store')
     return new Response(request.method === 'HEAD' ? null : result.body,{status:result.status, headers})
   }

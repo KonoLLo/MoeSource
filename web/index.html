@@ -2,21 +2,41 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https: data:; media-src 'self' https:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f6">
-  <meta name="description" content="复制 MoeMedia 小说源和漫画源的订阅地址，或搜索、下载单个源。">
-  <title>源订阅 · MoeMedia</title>
+  <meta name="description" content="通过 MoeSource 生成音乐 API 链接、测试视频接口，或订阅和下载小说源与漫画源。">
+  <title>源订阅 · MoeSource</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./manage.css">
+  <link rel="stylesheet" href="./music.css">
+  <link rel="stylesheet" href="./video.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="wrap">
-      <a class="brand" href="./" lang="en"><img src="./mark.svg" width="38" height="38" alt="">MoeMedia</a>
-      <a class="repo" href="https://github.com/KonoLLo/MoeMedia-API" aria-label="GitHub 仓库">
+      <a class="brand" href="./" lang="en"><img src="./mark.svg" width="38" height="38" alt="">MoeSource</a>
+      <nav id="sections" aria-label="媒体分类">
+        <a href="#music">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 18V6l13-3v12M8 10l13-3"/>
+            <ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/>
+          </svg>音乐
+        </a>
+        <a href="#video">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 9 5 3-5 3Z"/>
+          </svg>视频
+        </a>
+        <a href="#reading">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 4q5-1 10 2 5-3 10-2v15q-5-1-10 2-5-3-10-2ZM12 6v15"/>
+          </svg>小说与漫画
+        </a>
+      </nav>
+      <a class="repo" href="https://github.com/KonoLLo/MoeSource" aria-label="GitHub 仓库">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.58.11.79-.24.79-.55v-2.16c-3.21.7-3.89-1.37-3.89-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.51-1.46.12-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.8 1.19 1.83 1.19 3.09 0 4.43-2.7 5.39-5.27 5.68.42.36.79 1.06.79 2.14v3.19c0 .32.21.67.8.55A11.5 11.5 0 0 0 12 .8Z"/>
         </svg>
@@ -29,46 +49,115 @@
         </svg>
         管理源
       </button>
+      <a class="deploy-cloud" href="https://deploy.workers.cloudflare.com/?url=https://github.com/KonoLLo/MoeSource" target="_blank" rel="noreferrer" aria-label="一键部署到 Cloudflare Workers">
+        <img alt="Deploy to Cloudflare" src="https://deploy.workers.cloudflare.com/button">
+        <span>部署</span>
+      </a>
     </div>
   </header>
   <main class="wrap">
-    <h1>源订阅</h1>
-    <noscript>请启用 JavaScript 以加载订阅地址和源清单。</noscript>
-    <p id="loading" role="status" hidden>正在加载订阅地址…</p>
+    <form id="connect-api" hidden>
+      <label for="origin-url">我的 Worker</label>
+      <input id="origin-url" type="url" required placeholder="https://moesource.你的子域.workers.dev" autocomplete="off" spellcheck="false">
+      <button id="set-api" type="submit">连接</button>
+      <button id="clear-api" type="button" hidden>断开</button>
+      <p role="status" id="api-note"></p>
+    </form>
+    <noscript>请启用 JavaScript 以加载媒体接口和订阅地址。</noscript>
+    <p id="loading" role="status" hidden>正在加载…</p>
     <div id="load-error" role="alert" hidden>
-      无法加载源清单，请检查网络连接。
+      无法加载页面，请检查网络连接。
       <button type="button" id="retry">重新加载</button>
     </div>
-    <div id="feeds"></div>
-    <section id="library" aria-labelledby="list-title" hidden>
-      <div class="toolbar">
-        <h2 id="list-title">源清单 <span id="result-count"></span></h2>
-        <div id="filters" role="group" aria-label="按类型筛选">
-          <button type="button" value="all" aria-pressed="true">全部</button>
-          <button type="button" value="novel" aria-pressed="false">小说</button>
-          <button type="button" value="comic" aria-pressed="false">漫画</button>
+    <section id="reading-page" hidden>
+      <h1>源订阅</h1>
+      <div id="feeds"></div>
+      <section id="library" aria-labelledby="list-title" hidden>
+        <div class="toolbar">
+          <h2 id="list-title">源清单 <span id="result-count"></span></h2>
+          <div id="filters" role="group" aria-label="按类型筛选">
+            <button type="button" value="all" aria-pressed="true">全部</button>
+            <button type="button" value="novel" aria-pressed="false">小说</button>
+            <button type="button" value="comic" aria-pressed="false">漫画</button>
+          </div>
+          <label class="search-box">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+            </svg>
+            <input id="query" type="search" placeholder="搜索源名称或标识" aria-label="搜索源名称或标识" autocomplete="off" spellcheck="false">
+          </label>
         </div>
-        <label class="search-box">
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
-          </svg>
-          <input id="query" type="search" placeholder="搜索源名称或标识" aria-label="搜索源名称或标识" autocomplete="off" spellcheck="false">
-        </label>
-      </div>
-      <div class="shelf">
-        <table aria-labelledby="list-title">
-          <thead>
-            <tr><th scope="col">源名称</th><th scope="col">类型</th><th scope="col">更新日期 / 版本</th><th scope="col">操作</th></tr>
-          </thead>
-          <tbody id="sources"></tbody>
-        </table>
-        <div id="empty" hidden>
-          没有符合条件的源
-          <button type="button" id="reset">清除筛选</button>
+        <div class="shelf">
+          <table aria-labelledby="list-title">
+            <thead>
+              <tr><th scope="col">源名称</th><th scope="col">类型</th><th scope="col">更新日期 / 版本</th><th scope="col">操作</th></tr>
+            </thead>
+            <tbody id="sources"></tbody>
+          </table>
+          <div id="empty" hidden>
+            没有符合条件的源
+            <button type="button" id="reset">清除筛选</button>
+          </div>
         </div>
-      </div>
-      <p class="sr-only" id="results" role="status"></p>
+        <p class="sr-only" id="results" role="status"></p>
+      </section>
     </section>
+    <section id="music-page" hidden>
+      <h1>音乐接口</h1>
+      <form id="music-form">
+        <img src="./music.svg" width="232" height="150" alt="">
+        <h2 lang="en">Meting API</h2>
+        <div class="music-fields">
+          <label>音乐平台
+            <select name="server" id="music-server">
+              <option value="netease">网易云音乐</option>
+              <option value="tencent">QQ 音乐</option>
+              <option value="kugou">酷狗音乐</option>
+              <option value="baidu">百度音乐</option>
+              <option value="kuwo">酷我音乐</option>
+            </select>
+          </label>
+          <label>查询类型
+            <select name="type" id="music-type">
+              <option value="song">单曲</option>
+              <option value="playlist">歌单</option>
+              <option value="album">专辑</option>
+              <option value="artist">歌手</option>
+              <option value="search">搜索</option>
+            </select>
+          </label>
+          <label><span id="music-id-label">单曲 ID</span>
+            <input name="id" id="music-id" type="text" placeholder="输入单曲 ID" required autocomplete="off" spellcheck="false" aria-describedby="music-url">
+          </label>
+        </div>
+        <div class="music-controls">
+          <div class="music-address">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m10 7 2.6-2.6a5 5 0 0 1 7 7L17 14m-3 3-2.6 2.6a5 5 0 0 1-7-7L7 10m1 6 8-8"/>
+            </svg>
+            <a id="music-url" target="_blank" rel="noreferrer">输入 ID 后生成接口链接</a>
+          </div>
+          <button id="music-copy" type="button" disabled>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/>
+            </svg>复制链接
+          </button>
+          <button id="music-test" type="submit" disabled>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 4 20 12 5 20Z"/>
+            </svg>测试接口
+          </button>
+        </div>
+      </form>
+      <div class="music-heading">
+        <h2>歌曲列表</h2>
+        <span id="music-count"></span>
+      </div>
+      <p id="music-status" role="status">点击「测试接口」获取歌曲，再使用播放器试听。</p>
+      <ol id="music-results"></ol>
+      <button id="music-more" type="button" hidden>显示更多歌曲</button>
+    </section>
+    <section id="video-page" hidden></section>
   </main>
   <div id="notice" role="status"></div>
   <template id="feed-template">
