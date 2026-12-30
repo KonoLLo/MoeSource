@@ -1,5 +1,4 @@
 node_modules/
-.moesource-test-*/
 dist/
 .env*
 .dev.vars*
@@ -8,3 +7,16 @@ dist/
 *.log
 *.tmp
 .wrangler/
+
+# 测试脚本和结果只保留在本地
+.moesource-test-*/
+tests/
+test/
+__tests__/
+e2e/
+*.test.*
+*.spec.*
+coverage/
+test-results/
+playwright-report/
+/.github/workflows/check-api.yml
