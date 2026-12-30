@@ -1,0 +1,33 @@
+.manager {
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  padding: clamp(16px, 4vw, 28px); border-radius: 20px; width: min(570px, 94vw);
+  max-height: 92dvh; margin:auto; box-shadow: 0 18px 64px #142e4140;
+  overscroll-behavior: contain;
+}
+.manager[open] { display: block }
+.manager::backdrop { background: rgba(20, 37, 48, .4); backdrop-filter: blur(2px) }
+.manager header, .manager footer, .manager .links {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+.manager header { margin-bottom:16px }
+.manager h2, .manager h3 { margin:0; font-size:20px; line-height:1.5 }
+.manager h3 { font-size:17px }
+.manager p, .manager .links { font-size:13px; line-height:1.7; color:var(--muted); overflow-wrap:anywhere; margin:10px 0 }
+.manager a { color:var(--teal); text-decoration:underline; text-underline-offset:3px }
+.manager label { display:block; font-size:14px; font-weight:600; margin:16px 0 8px }
+.manager :is(select, input, textarea) {
+  width:100%; display:block; border:1px solid var(--line); border-radius:10px;
+  background:var(--bg); font-size:14px; font-weight:400; padding:10px; color:var(--ink);
+  margin-top:8px; min-height:42px;
+}
+.manager textarea { font-family:ui-monospace, monospace; font-size:13px; min-height:125px; height:21dvh; resize:vertical }
+.manager button { padding:9px 14px; min-height:40px; color:var(--ink); background:var(--bg); border:0; border-radius:10px; font-weight:600; cursor:pointer }
+.manager #close-panel { font-size:24px; line-height:1; padding:4px 10px; background:transparent }
+.manager footer { margin-top:22px }
+.manager .primary { margin-left:auto; background:var(--teal); color:white }
+.manager .danger { color:#a7342b; background:#fff1ed }
+.manager .feedback { color:#ab3b31; margin:14px 0 0 }
+.manager button:disabled { opacity:.57; cursor:progress }
+.manager button:hover { filter:brightness(.94) }
+.manager [hidden],.manager .feedback:empty { display:none }
+@media(max-width:600px){.manager :is(input,select,textarea){ font-size:16px }}

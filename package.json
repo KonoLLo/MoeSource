@@ -1,0 +1,15 @@
+{
+  "name": "moemedia-api",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "@lezer/javascript": "1.5.8",
+    "esbuild": "0.27.4"
+  }
+}

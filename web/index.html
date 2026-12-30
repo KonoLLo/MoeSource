@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <meta name="description" content="复制 MoeMedia 小说源和漫画源的订阅地址，或搜索、下载单个源。">
+  <title>源订阅 · MoeMedia</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./manage.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <a class="brand" href="./" lang="en"><img src="./mark.svg" width="38" height="38" alt="">MoeMedia</a>
+      <a class="repo" href="https://github.com/KonoLLo/MoeMedia-API" aria-label="GitHub 仓库">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.58.11.79-.24.79-.55v-2.16c-3.21.7-3.89-1.37-3.89-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.51-1.46.12-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.8 1.19 1.83 1.19 3.09 0 4.43-2.7 5.39-5.27 5.68.42.36.79 1.06.79 2.14v3.19c0 .32.21.67.8.55A11.5 11.5 0 0 0 12 .8Z"/>
+        </svg>
+        <span>GitHub</span>
+      </a>
+      <button id="manage" type="button" aria-haspopup="dialog" disabled>
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h4m6 0h8M3 17h8m6 0h4"/>
+          <circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/>
+        </svg>
+        管理源
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>源订阅</h1>
+    <noscript>请启用 JavaScript 以加载订阅地址和源清单。</noscript>
+    <p id="loading" role="status" hidden>正在加载订阅地址…</p>
+    <div id="load-error" role="alert" hidden>
+      无法加载源清单，请检查网络连接。
+      <button type="button" id="retry">重新加载</button>
+    </div>
+    <div id="feeds"></div>
+    <section id="library" aria-labelledby="list-title" hidden>
+      <div class="toolbar">
+        <h2 id="list-title">源清单 <span id="result-count"></span></h2>
+        <div id="filters" role="group" aria-label="按类型筛选">
+          <button type="button" value="all" aria-pressed="true">全部</button>
+          <button type="button" value="novel" aria-pressed="false">小说</button>
+          <button type="button" value="comic" aria-pressed="false">漫画</button>
+        </div>
+        <label class="search-box">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+          </svg>
+          <input id="query" type="search" placeholder="搜索源名称或标识" aria-label="搜索源名称或标识" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="shelf">
+        <table aria-labelledby="list-title">
+          <thead>
+            <tr><th scope="col">源名称</th><th scope="col">类型</th><th scope="col">更新日期 / 版本</th><th scope="col">操作</th></tr>
+          </thead>
+          <tbody id="sources"></tbody>
+        </table>
+        <div id="empty" hidden>
+          没有符合条件的源
+          <button type="button" id="reset">清除筛选</button>
+        </div>
+      </div>
+      <p class="sr-only" id="results" role="status"></p>
+    </section>
+  </main>
+  <div id="notice" role="status"></div>
+  <template id="feed-template">
+    <section class="feed">
+      <img alt="" width="232" height="150">
+      <h2><span></span><small></small></h2>
+      <button type="button" class="copy">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/>
+        </svg>
+        复制订阅地址
+      </button>
+      <div class="url-box">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m10 7 2.6-2.6a5 5 0 0 1 7 7L17 14m-3 3-2.6 2.6a5 5 0 0 1-7-7L7 10m1 6 8-8"/>
+        </svg>
+        <a></a>
+      </div>
+    </section>
+  </template>
+  <template id="row-template">
+    <tr>
+      <th scope="row">
+        <div class="source-info">
+          <span class="initial" aria-hidden="true"></span>
+          <div>
+            <span class="source-name"></span>
+            <span class="source-key"></span>
+          </div>
+        </div>
+      </th>
+      <td><span class="kind"></span></td>
+      <td class="version"></td>
+      <td>
+        <div class="actions">
+          <a download>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+            </svg>
+            <span>下载</span>
+          </a>
+          <button type="button" aria-haspopup="dialog">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m3 21 1.4-6L16 3.4a2 2 0 0 1 2.8 0l1.8 1.8a2 2 0 0 1 0 2.8L9 19.6 3 21ZM14 5.4l4.6 4.6"/>
+            </svg>
+            <span>编辑</span>
+          </button>
+        </div>
+      </td>
+    </tr>
+  </template>
+</body>
+</html>
