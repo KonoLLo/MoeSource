@@ -1,3 +1,5 @@
+import { yuetingAudio } from './yuetingAudio.js'
+
 // 只加载构建时随 Worker 打包的模块，不运行订阅返回的代码。
 const fail = (status, error) => Response.json({error}, {status})
 const limit = 3 * 1024 * 1024
@@ -7,7 +9,19 @@ async function fetchSource(url, init) {
   // Workers 默认不发送 User-Agent，部分来源会拒绝缺少客户端标识的请求。
   const headers = new Headers(init.headers)
   headers.set('User-Agent','MoeSource/1.0 (audiobook catalog)')
-  const response = await fetch(url, {...init, headers, redirect:'manual'})
+  const send = () => fetch(url, {...init, headers, redirect:'manual'})
+  let response = await send()
+  // 悦听吧的列表、目录和播放地址共用限流。只补试一次，不对整批封面发起重试。
+  if (response.status === 429 && !init.body && typeof url === 'string' && url.startsWith('http://www.yuetingba.cn/')) {
+    const after = response.headers.get('Retry-After')
+    const wait = !after ? 1500 : /^\d+$/.test(after) ? Number(after)*1000 : Date.parse(after)-Date.now()
+    if (wait <= 4000) {
+      await response.body?.cancel()
+      await new Promise(resolve=>setTimeout(resolve,Math.max(1000,wait)))
+      init.signal.throwIfAborted()
+      response = await send()
+    }
+  }
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel()
     throw Error('听书源地址发生跳转')
@@ -65,13 +79,31 @@ async function cached(request, ctx, seconds, load) {
   return result
 }
 
+// 浏览器可能为一次播放连续请求几个区间。短暂复用同一章的地址，不保存音频。
+const recentAudio = new Map()
 async function play(source, request, id, chapter) {
   const range = request.headers.get('Range')
   if (range && !/^bytes=(?:\d{1,14}-\d{0,14}|-\d{1,14})$/.test(range)) return fail(416,'无效的播放范围')
-  const target = new URL(await source.play(requestText,id,chapter))
+  const key = id + '/' + chapter
+  const recent = source.id === 'yueting' && recentAudio.get(key)
+  const reuse = recent && recent.until > Date.now()
+  const target = new URL(reuse ? recent.href : await source.play(requestText,id,chapter))
   if (target.username || target.password) return fail(502,'播放地址不可用')
   if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
   if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
+  if (source.id === 'yueting') {
+    try {
+      const result = await yuetingAudio(target, range, request.signal)
+      if (result.ok && !reuse) {
+        if (recentAudio.size >= 64) recentAudio.delete(recentAudio.keys().next().value)
+        recentAudio.set(key,{href:target.href,until:Date.now()+30000})
+      }
+      return result
+    } catch (error) {
+      recentAudio.delete(key)
+      throw error
+    }
+  }
   const res = await fetchSource(target, {signal:request.signal, headers:range ? {Range:range} : {}})
   if (![200,206].includes(res.status) || res.headers.get('content-type')?.split(';')[0] !== 'audio/mpeg') {
     await res.body?.cancel()
