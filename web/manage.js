@@ -1,6 +1,7 @@
 import { prepare, publish } from '../lib/change.js'
 
-export function openManager(catalog, initial) {
+export function openManager(catalog, initial, listening = false) {
+  const upload = listening ? '选择一个听书源 MJS' : '选择一个小说源 JSON 或漫画源 JS'
   if (window.top !== window.self || document.querySelector('.manager')) return
   const dialog = document.createElement('dialog')
   dialog.className = 'manager'
@@ -8,10 +9,10 @@ export function openManager(catalog, initial) {
   dialog.innerHTML = '<header><h2 id="manage-title">管理源</h2><button type="button" aria-label="关闭" id="close-panel">×</button></header>' +
     '<section id="editor"><label>操作对象<select id="target"></select></label>' +
     '<div class="links"><span id="current"></span><a id="github-file" target="_blank" rel="noreferrer">在 GitHub 管理 ↗</a></div>' +
-    '<label>选择一个小说源 JSON 或漫画源 JS<input type="file" id="pick" accept=".json,.js"></label>' +
+    '<label>' + upload + '<input type="file" id="pick" accept="' + (listening ? '.mjs' : '.json,.js') + '"></label>' +
     '<div class="source-heading"><label for="content">源文件内容</label><button type="button" id="pretty">格式化 JSON</button></div>' +
     '<textarea id="content" wrap="soft" autocomplete="off" spellcheck="false" placeholder="上传文件或在这里粘贴内容"></textarea>' +
-    '<p>文件会公开发布。请先移除账号、Cookie 和个人密钥。替换漫画源时请同步更新版本号。</p>' +
+    '<p>文件会公开发布。请先移除账号、Cookie 和个人密钥。' + (listening ? '听书源会在 Worker 上运行，仅提交你信任并检查过的代码。' : '替换漫画源时请同步更新版本号。') + '</p>' +
     '<footer><button id="remove" class="danger">删除源</button><button class="primary" id="review">检查并预览</button></footer></section>' +
     '<section id="confirm" hidden><h3></h3><p id="file-path"></p><p id="details"></p>' +
     '<label>GitHub 细粒度令牌<input id="pat" type="password" autocomplete="off" placeholder="github_pat_…" spellcheck="false"></label>' +
@@ -24,7 +25,7 @@ export function openManager(catalog, initial) {
   const base = 'https://github.com/' + catalog.repo
   const editor = $('#editor'), confirm = $('#confirm'), done = $('#done')
   target.add(new Option('添加新源', ''))
-  catalog.items.forEach((item,index) => target.add(new Option((item.kind === 'novel' ? '小说 · ' : '漫画 · ') + item.name, String(index))))
+  catalog.items.forEach((item,index) => target.add(new Option((listening ? '听书 · ' : item.kind === 'novel' ? '小说 · ' : '漫画 · ') + item.name, String(index))))
   if (initial) target.value = String(catalog.items.indexOf(initial))
   let previous, pending, generation = 0, busy = false
   const show = page => {
@@ -37,7 +38,7 @@ export function openManager(catalog, initial) {
     feedback.textContent = e instanceof TypeError ? '网络请求失败，请检查网络和仓库记录' : e.message
   }
   const format = (text,manual = false) => {
-    if (manual || (previous?.kind !== 'comic' && /^\s*[\[{]/.test(text))) {
+    if (!listening && (manual || (previous?.kind !== 'comic' && /^\s*[\[{]/.test(text)))) {
       try { return JSON.stringify(JSON.parse(text),null,2) + '\n' }
       catch { if (manual) feedback.textContent = '请检查 JSON 格式，原文已保留。' }
     }
@@ -49,7 +50,7 @@ export function openManager(catalog, initial) {
     input.scrollTop = 0
   }
   const updateFormatButton = () => {
-    $('#pretty').hidden = previous?.kind === 'comic' || (!previous && !!input.value.trim() && !/^\s*[\[{]/.test(input.value))
+    $('#pretty').hidden = listening || previous?.kind === 'comic' || (!previous && !!input.value.trim() && !/^\s*[\[{]/.test(input.value))
   }
   input.addEventListener('input',updateFormatButton)
   input.addEventListener('paste', () => requestAnimationFrame(() => {
@@ -87,8 +88,8 @@ export function openManager(catalog, initial) {
     updateFormatButton()
     input.placeholder = '上传文件或在这里粘贴内容'
     feedback.textContent = ''
-    if (file.size > 1500000 || !/\.(js|json)$/i.test(file.name)) {
-      feedback.textContent = '请选择 1.5 MB 以内的 .js 或 .json 文件'
+    if (file.size > 1500000 || !(listening ? /\.mjs$/i : /\.(js|json)$/i).test(file.name)) {
+      feedback.textContent = '请选择 1.5 MB 以内的 ' + (listening ? '.mjs 文件' : '.js 或 .json 文件')
       return
     }
     try {
@@ -102,7 +103,7 @@ export function openManager(catalog, initial) {
   const preview = async op => {
     const id = ++generation
     try {
-      const change = await prepare(catalog,previous,op,input.value)
+      const change = await prepare(catalog,previous,op,input.value,listening ? "listen" : undefined)
       if (generation !== id) return
       pending = change
       show(confirm)

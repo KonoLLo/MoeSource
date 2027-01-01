@@ -11,6 +11,6 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/"]
+    "run_worker_first": ["/", "/listen/index.json"]
   }
 }

@@ -1,9 +1,10 @@
 const byId = id => document.getElementById(id);
-const labels = { novel: '小说', comic: '漫画' };
+const labels = { novel: '小说', comic: '漫画', listen: '听书' };
 const filters = byId('filters').querySelectorAll('button');
 const query = byId('query');
 let catalog;
 let filter = 'all';
+let listening = false;
 let noticeTimer;
 const storageKey = 'moesource-api:' + location.pathname;
 
@@ -21,8 +22,8 @@ function setupOrigin() {
   clear.hidden = !saved;
   input.value = catalog.apiOrigin;
   note.textContent = catalog.apiOrigin
-    ? '音乐接口、视频和番剧代理将使用以上地址，连接前请确认它是你自己的服务。'
-    : '这是静态订阅页。音乐接口、视频和番剧代理需要连接你的 Worker。也可以部署后直接打开 Worker 首页。';
+    ? '音乐接口、视频、听书和番剧代理将使用以上地址，连接前请确认它是你自己的服务。'
+    : '这是静态订阅页。音乐接口、视频、听书和番剧代理需要连接你的 Worker。也可以部署后直接打开 Worker 首页。';
   clear.onclick = () => {
     try { localStorage.removeItem(storageKey); location.reload(); }
     catch { note.textContent = '浏览器不允许修改本地存储。'; }
@@ -85,8 +86,8 @@ async function copyAddress(link, label) {
 async function manage(row) {
   try {
     const { openManager } = await import('./manage.js');
-    if (row) await openManager(catalog, row);
-    else await openManager(catalog);
+    const items = catalog.items.filter(item => (item.kind === 'listen') === listening);
+    await openManager({...catalog,items}, row, listening);
   } catch {
     notify('无法打开管理界面，请刷新页面后重试');
   }
@@ -102,7 +103,12 @@ function makeFeed(kind) {
   feed.querySelector('small').textContent = count + ' 个';
 
   const link = feed.querySelector('a');
-  link.href = localURL(catalog.feeds[kind]);
+  if (kind === 'listen' && !catalog.apiOrigin) {
+    link.textContent = '请先连接自己的 Worker';
+    feed.querySelector('button').disabled = true;
+    return feed;
+  }
+  link.href = kind === 'listen' ? new URL('/listen/index.json',catalog.apiOrigin).href : localURL(catalog.feeds[kind]);
   link.textContent = link.href;
   const copy = feed.querySelector('button');
   copy.setAttribute('aria-label', '复制订阅地址（' + label + '）');
@@ -133,6 +139,7 @@ function makeRow(item) {
 function renderList() {
   const text = query.value.trim().toLowerCase();
   const items = catalog.items.filter(item =>
+    (item.kind === 'listen') === listening &&
     (filter === 'all' || item.kind === filter) &&
     [item.name, item.key, item.sourceKey].some(value => value?.toLowerCase().includes(text))
   );
@@ -147,7 +154,7 @@ function renderList() {
 }
 
 const sections = Array.from(byId('sections').querySelectorAll('a'));
-const titles = { music: '音乐接口', video: '视频接口', bangumi: '番剧代理', reading: '源订阅' };
+const titles = { listen: '听书', music: '音乐接口', video: '视频接口', bangumi: '番剧代理', reading: '源订阅' };
 const mount = {
   music: () => import('./music.js').then(m => m.mountMusic(catalog, copyAddress)),
   video: () => import('./video.js').then(m => m.mountVideo(byId('video-page'), catalog)),
@@ -166,9 +173,22 @@ function route() {
     section.hidden = !catalog || page !== name;
     if (section.hidden) section.querySelectorAll('audio, video').forEach(player => player.pause());
   }
-  byId('manage').hidden = page !== 'reading' || !catalog?.repo;
+  const library = page === 'reading' || page === 'listen';
+  byId('manage').hidden = !library || !catalog?.repo;
   byId('connect-api').hidden = !catalog?.pages || page === 'reading';
-  if (!catalog || page === 'reading' || mounted[page]) return;
+  if (!catalog) return;
+  if (library) {
+    if (listening !== (page === 'listen')) {
+      listening = page === 'listen';
+      query.value = '';
+      filter = 'all';
+    }
+    byId(page + '-page').append(byId('library'));
+    byId('filters').hidden = listening;
+    renderList();
+    return;
+  }
+  if (mounted[page]) return;
   const target = byId(page + '-page');
   mounted[page] = mount[page]().catch(() => {
     const error = document.createElement('p');
@@ -187,8 +207,8 @@ async function load() {
     catalog = await response.json();
     setupOrigin();
     if (catalog.repo) document.querySelector('.repo').href = 'https://github.com/' + catalog.repo;
-    renderList();
-    byId('feeds').replaceChildren(...Object.keys(labels).map(makeFeed));
+    byId('feeds').replaceChildren(...['novel','comic'].map(makeFeed));
+    byId('listen-feed').replaceChildren(makeFeed('listen'));
     byId('manage').disabled = false;
     byId('library').hidden = false;
     route();

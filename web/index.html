@@ -38,6 +38,11 @@
             <rect x="2" y="6" width="20" height="15" rx="4"/><path d="m8 2 4 4 4-4m-8 9v4m8-4v4"/>
           </svg>番剧
         </a>
+        <a href="#listen">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
+          </svg>听书
+        </a>
         <a href="#reading">
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M2 4q5-1 10 2 5-3 10-2v15q-5-1-10 2-5-3-10-2ZM12 6v15"/>
@@ -77,6 +82,17 @@
       无法加载页面，请检查网络连接。
       <button type="button" id="retry">重新加载</button>
     </div>
+    <section id="listen-page" hidden>
+      <h1>听书</h1>
+      <div class="listen-intro">
+        <div id="listen-feed"></div>
+        <div class="listen-help">
+          <h2>在 MoeBlog 中收听</h2>
+          <p>复制订阅地址，打开博客后台的「媒体资源 → 听书源」，粘贴地址，更新订阅并保存。</p>
+          <p>点「管理源」添加文件，或在下方编辑、下载。发布后回到博客刷新订阅。</p>
+        </div>
+      </div>
+    </section>
     <section id="reading-page" hidden>
       <h1>源订阅</h1>
       <div id="feeds"></div>

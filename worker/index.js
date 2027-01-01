@@ -1,3 +1,4 @@
+import { listen } from './listen.js'
 import { music } from './music.js'
 import { unlockPanel } from './music/access.js'
 import { bangumi, isBangumiRoute } from './bangumi.js'
@@ -15,6 +16,7 @@ async function dispatch(request, env, ctx, url, isBangumi) {
   if (isBangumi) return bangumi(request,url)
   if (pathname === '/music/unlock') return unlockPanel(request,env)
   if (!['GET','HEAD'].includes(request.method)) return status(405,'仅支持 GET 和 HEAD')
+  if (pathname.startsWith('/api/listen/')) return listen(request, url, ctx)
   if (pathname === '/health') return Response.json({ok:true,music:true,bangumi:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
   if (musicPaths.has(pathname)) return music(request,env,ctx)
   if (videoPaths.has(pathname) || (pathname === '/' && (searchParams.has('url') || searchParams.has('format')))) {

@@ -14,12 +14,15 @@ const out = join(root, 'dist')
 const json = value => JSON.stringify(value, null, 2) + '\n'
 
 export async function compile(base) {
-  const items = [], downloads = new Map(), novel = [], comic = []
-  for (const kind of ['novel', 'comic']) {
-    const ext = kind === 'novel' ? '.json' : '.js'
+  const items = [], downloads = new Map(), novel = [], comic = [], listen = []
+  for (const kind of ['novel', 'comic', 'listen']) {
+    const ext = kind === 'novel' ? '.json' : kind === 'listen' ? '.mjs' : '.js'
     const dir = 'sources/' + kind
     const seen = new Set()
-    const entries = await readdir(join(base, dir), { withFileTypes: true })
+    const entries = await readdir(join(base, dir), { withFileTypes: true }).catch(e => {
+      if (kind === 'listen' && e.code === 'ENOENT') return []
+      throw e
+    })
     entries.sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
     for (const entry of entries) {
       if (entry.name === '.gitkeep') continue
@@ -41,11 +44,17 @@ export async function compile(base) {
       downloads.set(download, output)
       items.push({ kind, key, name, version, file, download, sha, sourceKey })
       if (kind === 'novel') novel.push(data.value)
+      else if (kind === 'listen') {
+        if (entry.name !== key + '.mjs') throw Error(file + ' 文件名必须与 id 一致')
+        listen.push({id:key,name,version,hot:data.hot,fileName})
+      }
       else comic.push({ name, key, ...(version && {version}), fileName })
     }
     if (seen.size > 1000) throw new Error('同一类订阅不能超过 1000 项')
   }
   const feeds = {novel:'novel/index.json', comic:'comic/index.json'}
+  feeds.listen = 'listen/index.json'
+  downloads.set(feeds.listen, json(listen))
   downloads.set(feeds.novel, json(novel))
   downloads.set(feeds.comic, json(comic))
   for (const file of Object.values(feeds)) {
@@ -99,6 +108,6 @@ async function main() {
   await cp(join(root, 'web'),out, { recursive:true, filter: p => basename(p) !== 'manage.js' })
   await build({ entryPoints: [join(root,'web/manage.js')], outfile:join(out,'manage.js'),
     bundle:true, format:'esm', platform:'browser', target:'es2022', minify:true })
-  console.log('已生成订阅，小说 ' + items.filter(i => i.kind === 'novel').length + ' 个，漫画 ' + items.filter(i => i.kind === 'comic').length + ' 个')
+  console.log('已生成订阅，小说 ' + items.filter(i => i.kind === 'novel').length + ' 个，漫画 ' + items.filter(i => i.kind === 'comic').length + ' 个，听书 ' + items.filter(i => i.kind === 'listen').length + ' 个')
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

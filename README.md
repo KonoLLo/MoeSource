@@ -4,7 +4,7 @@
 
 # MoeSource
 
-**为 [MoeBlog](https://github.com/KonoLLo/MoeBLog) 提供书源订阅、视频源检测、音乐和番剧日历。**
+**为 [MoeBlog](https://github.com/KonoLLo/MoeBLog) 提供书源订阅、听书、视频源检测、音乐和番剧日历。**
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f48120?logo=cloudflare&logoColor=white)](wrangler.jsonc)
 [![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-24292f?logo=github&logoColor=white)](https://konollo.github.io/MoeSource/)
@@ -16,7 +16,7 @@
 
 ---
 
-想给博客加几个书源，复制[公开订阅](#feeds)就能用。想播放自己的歌单、转发视频源请求或查看一周新番，可以[部署自己的 MoeSource](#deploy)。
+想给博客加几个书源，复制[公开订阅](#feeds)就能用。想听书、播放自己的歌单、转发视频源请求或查看一周新番，可以[部署自己的 MoeSource](#deploy)。
 
 部分功能也兼容其他软件。「阅读」可导入小说源，Venera 可订阅漫画源，MoonTVPlus 可使用 Bangumi 代理。
 
@@ -25,10 +25,11 @@
 | 想做什么 | 从哪里开始 |
 | --- | --- |
 | 看小说、追漫画 | [订阅源清单](#feeds)，在博客后台勾选要导入的站点。只想下载一个源，可以到[小说与漫画](https://konollo.github.io/MoeSource/#reading)搜索名称 |
+| 听书 | [复制听书订阅](#listen)，在 MoeBlog 的「媒体资源 → 听书源」里启用想听的站点 |
 | 给首页放一张歌单 | [配置 Meting](#music)，在博客填入音乐接口和歌单编号。已有会员账号时可选填 [Cookie](#cookie) |
 | 找出能用的视频源 | [检测视频源](#video)，比较直连和代理的结果，只给需要的站点开启转发 |
 | 看今天有哪些新番 | [接入 Bangumi](#bangumi)，在视频页的「番剧时刻表」查看每周放送安排 |
-| 维护自己的订阅 | [管理源文件](#manage)，在网页上增删小说源和漫画源，或直接改自己的 GitHub 仓库 |
+| 维护自己的订阅 | [管理源文件](#manage)，在网页上增删小说源、漫画源和听书源，或直接改自己的 GitHub 仓库 |
 
 <a id="feeds"></a>
 
@@ -61,7 +62,7 @@
 
 1. 登录 Cloudflare，点上面的按钮，按提示连接 GitHub，给项目起个名字，例如 `moesource`。
 2. 如果需要填写命令，**构建命令**填 `npm run build`，**部署命令**填 `npm run deploy`。
-3. 按下节添加需要的变量，也可以先部署、稍后再填。打开分配给你的网址，确认能看到「音乐」「视频」「番剧」「小说与漫画」。
+3. 按下节添加需要的变量，也可以先部署、稍后再填。打开分配给你的网址，确认能看到「音乐」「视频」「番剧」「听书」「小说与漫画」。
 4. 打开自己需要的栏目，按页面提示试一首歌、一个视频源或一次番剧日历。
 
 > [!TIP]
@@ -120,6 +121,20 @@
 | `METING_NETEASE_REAL_IP` | 通常留空。仅在需要向网易云传递指定 IP 时填写 | 不额外传递 IP，填写后也不会改变 Worker 的实际出口地址 |
 
 建议用密码管理器分别生成两个 32 位以上的随机令牌。音乐页密码要单独设置，与任一令牌相同都会导致页面无法解锁。更换 `METING_TOKEN` 后，重新加载歌单即可获取新链接。
+
+<a id="listen"></a>
+
+## 🎧 在博客听书
+
+内含听友听书、悦听吧和听书网。听书无需填写密钥或音乐账号。
+
+1. 打开自己的 MoeSource Worker，进入 **听书**，点击 **复制订阅地址**。地址形如 `https://你的域名/listen/index.json`。如果在 GitHub Pages 上操作，先连接自己的 Worker。
+2. 在 MoeBlog 后台 **媒体资源 → 听书源** 粘贴地址，点 **更新订阅**。用上下箭头调整顺序，排在最前的已启用源是默认来源。点 **保存更改**。
+3. 进入博客的 `/listen/`，在搜索框旁切换来源，点一本书选择章节。书架和续听进度保存在当前浏览器里。
+
+**管理源文件**　点听书页的「管理源」可新增模块，点清单右侧的编辑按钮可修改或删除。文件会在你部署的 Worker 中运行，请只提交已检查的代码。发布后，如果清单有变化，在 MoeBlog 再次更新订阅并保存。
+
+听友听书和听书网的公开音频由浏览器直接播放。悦听吧使用 HTTP，MoeSource 需要转发它的封面和音频，会消耗 Worker 请求。书单和目录会短期缓存，听书功能不使用 KV。
 
 <a id="music"></a>
 
@@ -240,11 +255,12 @@ MoeBlog 用 JSON。其他客户端明确要求 Base58 时再选择它。普通�
 
 | 要改的内容 | 在网页上操作 | 直接在 GitHub 上修改 |
 | --- | --- | --- |
-| 小说源 | 「小说与漫画 → 管理源」上传或粘贴 JSON，可点「格式化 JSON」整理缩进 | [sources/novel](sources/novel) 中每个 `.json` 放一个小说源。更新时保留 `bookSourceUrl`，不支持听书源 |
+| 小说源 | 「小说与漫画 → 管理源」上传或粘贴 JSON，可点「格式化 JSON」整理缩进 | [sources/novel](sources/novel) 中每个 `.json` 放一个小说源。更新时保留 `bookSourceUrl`，听书源使用下方独立入口 |
 | 漫画源 | 同一入口上传或粘贴漫画脚本。更新时保留原来的 `key`，并更新 `version` | [sources/comic](sources/comic) 中每个 `.js` 放一个 Venera 漫画源 |
+| 听书源 | 在「听书 → 管理源」上传或粘贴模块，更新时保留 `id` | [sources/listen](sources/listen) 每个源一个 `.mjs` 文件，文件名使用源的 `id` |
 | 视频源 | 在「视频」页点「在 GitHub 管理视频源」 | 按 [sources/video.json](sources/video.json) 中 `api_site` 的现有格式增删站点 |
 
-添加或修改小说源、漫画源时，点 **检查并预览**，核对目标仓库和文件名后确认提交。要删除小说源或漫画源，在列表点「编辑」再点「删除源」。网页会将改动提交到自己的 `main` 分支。
+添加或修改源文件时，点 **检查并预览**，核对目标仓库和文件名后确认提交。要删除源文件，在列表点「编辑」再点「删除源」。网页会将改动提交到自己的 `main` 分支。
 
 <details>
 <summary><strong>网页提交时需要的 GitHub 令牌怎么填？</strong></summary>

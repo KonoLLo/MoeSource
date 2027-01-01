@@ -1,0 +1,118 @@
+// 只加载构建时随 Worker 打包的模块，不运行订阅返回的代码。
+const fail = (status, error) => Response.json({error}, {status})
+const limit = 3 * 1024 * 1024
+async function bounded(response, max) {
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > max) {
+    await response.body?.cancel()
+    throw Error('来源暂不可用')
+  }
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  while (true) {
+    const {value,done} = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > max || chunks.length >= 8192) {
+      await reader.cancel()
+      throw Error('响应过大')
+    }
+    chunks.push(value)
+  }
+  return new Blob(chunks)
+}
+
+async function requestText(url, body) {
+  const response = await fetch(url, {
+    redirect:'error', signal:AbortSignal.timeout(15000),
+    ...(body && { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }),
+  })
+  return (await bounded(response,limit)).text()
+}
+
+function book(source, url, item) {
+  let cover = ''
+  try {
+    const pic = new URL(item.cover)
+    if (pic.protocol === 'https:' && !pic.username && !pic.password && !pic.port) cover = pic.href
+    else if (pic.origin === source.coverOrigin && source.coverPath?.test(pic.pathname))
+      cover = url.origin + '/api/listen/' + source.id + '/cover?path=' + encodeURIComponent(pic.pathname)
+  } catch { /* 没有封面时由客户端显示书名 */ }
+  return {...item, source:source.id, sourceName:source.name, cover}
+}
+
+async function cached(request, ctx, seconds, load) {
+  const cache = globalThis.caches?.default
+  const hit = cache && await cache.match(request.url)
+  if (hit) return hit
+  const result = await load()
+  result.headers.set('Cache-Control','public, max-age=' + seconds)
+  if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(request.url,result.clone()).catch(()=>{}))
+  return result
+}
+
+async function play(source, request, id, chapter) {
+  const range = request.headers.get('Range')
+  if (range && !/^bytes=(?:\d{1,14}-\d{0,14}|-\d{1,14})$/.test(range)) return fail(416,'无效的播放范围')
+  const target = new URL(await source.play(requestText,id,chapter))
+  if (target.username || target.password) return fail(502,'播放地址不可用')
+  if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
+  if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
+  const res = await fetch(target, {redirect:'error', signal:request.signal, headers:range ? {Range:range} : {}})
+  if (![200,206].includes(res.status) || res.headers.get('content-type')?.split(';')[0] !== 'audio/mpeg') {
+    await res.body?.cancel()
+    return fail(502,'这章暂时不能播放')
+  }
+  const headers = new Headers({'Content-Type':'audio/mpeg','Cache-Control':'private, no-store'})
+  for (const key of ['Content-Length','Content-Range','Accept-Ranges']) {
+    const value = res.headers.get(key)
+    if (value) headers.set(key,value)
+  }
+  return new Response(res.body,{status:res.status,headers})
+}
+
+export async function listen(request, url, ctx) {
+  const parts = url.pathname.match(/^\/api\/listen\/([a-z][a-z0-9_-]{0,39})\/(list|filters|book|play|cover)(?:\/([\w-]{1,180}))?(?:\/([\w-]{1,180}))?$/)
+  if (!parts) return fail(404,'听书地址无效')
+  const [,key,action,id,chapter] = parts
+  let source
+  try { source = (await import('../sources/listen/' + key + '.mjs')).default }
+  catch { return fail(404,'未找到听书源') }
+  if (source.id !== key || !!id !== ['play','book'].includes(action) || !!chapter !== (action === 'play') ||
+      (id && !source.bookId.test(id)) || (chapter && !source.chapterId.test(chapter))) return fail(400,'书籍或章节无效')
+  const query = url.searchParams
+  if (action === 'play') return play(source,request,id,chapter)
+  if (action === 'cover') {
+    const path = query.get('path') || ''
+    if (!source.coverOrigin || !source.coverPath?.test(path)) return fail(404,'无效的封面')
+    const target = new URL(path,source.coverOrigin)
+    if (target.origin !== source.coverOrigin) return fail(404,'无效的封面')
+    return cached(request,ctx,86400,async()=>{
+      const res = await fetch(target,{redirect:'error',signal:AbortSignal.timeout(10000)})
+      const type = res.headers.get('content-type')?.split(';')[0] || ''
+      if (!/^image\/(webp|jpeg|png)$/i.test(type)) throw Error('封面不可用')
+      return new Response(await bounded(res,1500000),{headers:{'Content-Type':type}})
+    })
+  }
+  if (action === 'filters') return cached(request,ctx,86400,async()=>
+    Response.json(typeof source.types === 'function' ? await source.types(requestText) : source.types))
+  if (action === 'book') {
+    const batch = Number(query.get('batch') || 1)
+    if (!Number.isInteger(batch) || batch<1 || batch>(source.batchSize?500:1)) return fail(400,'目录页无效')
+    return cached(request,ctx,900,async()=>{
+      const info = await source.detail(requestText,id,batch)
+      if (info.book.id !== id || !info.chapters.length || info.chapters.some(ch=>!source.chapterId.test(ch.id))) throw Error('目录无效')
+      return Response.json({...info,book:book(source,url,info.book),batchSize:source.batchSize})
+    })
+  }
+  const section = query.get('section') || 'hot'
+  const page = Number(query.get('page') || 1)
+  const keyword = (query.get('q') || '').trim()
+  if (!Number.isInteger(page) || page<1 || page>1000 || keyword.length>80 ||
+      (!['latest','hot'].includes(section) && !(typeof source.types === 'function'
+        ? source.sectionId?.test(section) : Object.hasOwn(source.types,section)))) return fail(400,'书目参数无效')
+  return cached(request,ctx,keyword?300:900,async()=>{
+    const {items,more} = await source.list(requestText,section,page,keyword)
+    return Response.json({items:items.filter(b=>source.bookId.test(b.id)).map(b=>book(source,url,b)),more})
+  })
+}
