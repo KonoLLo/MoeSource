@@ -89,8 +89,12 @@ async function play(source, request, id, chapter) {
   const reuse = recent && recent.until > Date.now()
   const target = new URL(reuse ? recent.href : await source.play(requestText,id,chapter))
   if (target.username || target.password) return fail(502,'播放地址不可用')
-  if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
-  if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
+  // 部分 M4A 实际是 MP4 容器，源站标记为 LATM 会让浏览器直接拒播。
+  const m4a = source.id === 'asmrmoon' && target.origin === 'https://cdn.asmrmoon.com' && /\.m4a$/i.test(target.pathname)
+  if (!m4a) {
+    if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
+    if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
+  }
   if (source.id === 'yueting') {
     try {
       const result = await yuetingAudio(target, range, request.signal)
@@ -105,11 +109,13 @@ async function play(source, request, id, chapter) {
     }
   }
   const res = await fetchSource(target, {signal:request.signal, headers:range ? {Range:range} : {}})
-  if (![200,206].includes(res.status) || res.headers.get('content-type')?.split(';')[0] !== 'audio/mpeg') {
+  const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  const valid = m4a ? ['audio/mp4a-latm','audio/mp4','audio/x-m4a'].includes(mime) : mime === 'audio/mpeg'
+  if (![200,206].includes(res.status) || !valid) {
     await res.body?.cancel()
     return fail(502,'这章暂时不能播放')
   }
-  const headers = new Headers({'Content-Type':'audio/mpeg','Cache-Control':'private, no-store'})
+  const headers = new Headers({'Content-Type':m4a?'audio/mp4':'audio/mpeg','Cache-Control':'private, no-store'})
   for (const key of ['Content-Length','Content-Range','Accept-Ranges']) {
     const value = res.headers.get(key)
     if (value) headers.set(key,value)
@@ -118,16 +124,25 @@ async function play(source, request, id, chapter) {
 }
 
 export async function listen(request, url, ctx) {
-  const parts = url.pathname.match(/^\/api\/listen\/([a-z][a-z0-9_-]{0,39})\/(list|filters|book|play|cover)(?:\/([\w-]{1,180}))?(?:\/([\w-]{1,180}))?$/)
+  const parts = url.pathname.match(/^\/api\/listen\/([a-z][a-z0-9_-]{0,39})\/(list|filters|book|play|lyrics|cover)(?:\/([\w-]{1,180}))?(?:\/([\w-]{1,180}))?$/)
   if (!parts) return fail(404,'听书地址无效')
   const [,key,action,id,chapter] = parts
   let source
   try { source = (await import('../sources/listen/' + key + '.mjs')).default }
   catch { return fail(404,'未找到听书源') }
-  if (source.id !== key || !!id !== ['play','book'].includes(action) || !!chapter !== (action === 'play') ||
+  const track = action === 'play' || action === 'lyrics'
+  if (source.id !== key || !!id !== (track || action === 'book') || !!chapter !== track ||
       (id && !source.bookId.test(id)) || (chapter && !source.chapterId.test(chapter))) return fail(400,'书籍或章节无效')
   const query = url.searchParams
   if (action === 'play') return play(source,request,id,chapter)
+  if (action === 'lyrics') {
+    if (!source.lyrics) return fail(404,'该来源没有字幕')
+    return cached(request,ctx,3600,async()=>{
+      const text = await source.lyrics(requestText,id,chapter)
+      if (!text || text.length > 262144) throw Error('字幕暂不可用')
+      return Response.json({text})
+    })
+  }
   if (action === 'cover') {
     const path = query.get('path') || ''
     if (!source.coverOrigin || !source.coverPath?.test(path)) return fail(404,'无效的封面')

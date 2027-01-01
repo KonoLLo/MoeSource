@@ -46,7 +46,7 @@ export async function compile(base) {
       if (kind === 'novel') novel.push(data.value)
       else if (kind === 'listen') {
         if (entry.name !== key + '.mjs') throw Error(file + ' 文件名必须与 id 一致')
-        listen.push({id:key,name,version,hot:data.hot,fileName})
+        listen.push({id:key,name,version,hot:data.hot,fileName,...(data.special && {special:true})})
       }
       else comic.push({ name, key, ...(version && {version}), fileName })
     }
@@ -54,6 +54,7 @@ export async function compile(base) {
   }
   const feeds = {novel:'novel/index.json', comic:'comic/index.json'}
   feeds.listen = 'listen/index.json'
+  listen.sort((a,b) => Number(!!a.special) - Number(!!b.special))
   downloads.set(feeds.listen, json(listen))
   downloads.set(feeds.novel, json(novel))
   downloads.set(feeds.comic, json(comic))
