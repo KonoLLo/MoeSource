@@ -1,6 +1,20 @@
 // 只加载构建时随 Worker 打包的模块，不运行订阅返回的代码。
 const fail = (status, error) => Response.json({error}, {status})
 const limit = 3 * 1024 * 1024
+
+// 当前 Worker 兼容日期不支持 redirect: 'error'。所有回源请求都只访问已校验的地址。
+async function fetchSource(url, init) {
+  // Workers 默认不发送 User-Agent，部分来源会拒绝缺少客户端标识的请求。
+  const headers = new Headers(init.headers)
+  headers.set('User-Agent','MoeSource/1.0 (audiobook catalog)')
+  const response = await fetch(url, {...init, headers, redirect:'manual'})
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel()
+    throw Error('听书源地址发生跳转')
+  }
+  return response
+}
+
 async function bounded(response, max) {
   if (!response.ok || !response.body || Number(response.headers.get('content-length')) > max) {
     await response.body?.cancel()
@@ -23,8 +37,8 @@ async function bounded(response, max) {
 }
 
 async function requestText(url, body) {
-  const response = await fetch(url, {
-    redirect:'error', signal:AbortSignal.timeout(15000),
+  const response = await fetchSource(url, {
+    signal:AbortSignal.timeout(15000),
     ...(body && { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }),
   })
   return (await bounded(response,limit)).text()
@@ -58,7 +72,7 @@ async function play(source, request, id, chapter) {
   if (target.username || target.password) return fail(502,'播放地址不可用')
   if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
   if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
-  const res = await fetch(target, {redirect:'error', signal:request.signal, headers:range ? {Range:range} : {}})
+  const res = await fetchSource(target, {signal:request.signal, headers:range ? {Range:range} : {}})
   if (![200,206].includes(res.status) || res.headers.get('content-type')?.split(';')[0] !== 'audio/mpeg') {
     await res.body?.cancel()
     return fail(502,'这章暂时不能播放')
@@ -88,7 +102,7 @@ export async function listen(request, url, ctx) {
     const target = new URL(path,source.coverOrigin)
     if (target.origin !== source.coverOrigin) return fail(404,'无效的封面')
     return cached(request,ctx,86400,async()=>{
-      const res = await fetch(target,{redirect:'error',signal:AbortSignal.timeout(10000)})
+      const res = await fetchSource(target,{signal:AbortSignal.timeout(10000)})
       const type = res.headers.get('content-type')?.split(';')[0] || ''
       if (!/^image\/(webp|jpeg|png)$/i.test(type)) throw Error('封面不可用')
       return new Response(await bounded(res,1500000),{headers:{'Content-Type':type}})
