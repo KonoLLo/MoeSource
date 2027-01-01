@@ -9,6 +9,7 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f48120?logo=cloudflare&logoColor=white)](wrangler.jsonc)
 [![GitHub Pages](https://img.shields.io/badge/GitHub-Pages-24292f?logo=github&logoColor=white)](https://konollo.github.io/MoeSource/)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-43853d?logo=nodedotjs&logoColor=white)](package.json)
+[![License](https://img.shields.io/badge/License-MITNC--1.0-9676cf)](LICENSE)
 
 **[打开在线工具](https://konollo.github.io/MoeSource/)　·　[复制订阅](#feeds)　·　[一键部署](#deploy)　·　[变量怎么填](#settings)　·　[常见问题](#faq)**
 
@@ -315,5 +316,9 @@ GitHub Pages 和 Worker 分别发布。Pages 更新成功后，如果自己的 W
 </details>
 
 ---
+
+## 📄 许可协议
+
+MoeSource 的自有代码和文档采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)。第三方代码、依赖和素材遵循各自的许可。
 
 源文件归各自作者所有。导入前请确认来源可信，并遵守作者的使用说明。
