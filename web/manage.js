@@ -8,7 +8,7 @@ export function openManager(catalog, initial, listening = false) {
   dialog.setAttribute('aria-labelledby','manage-title')
   dialog.innerHTML = '<header><h2 id="manage-title">管理源</h2><button type="button" aria-label="关闭" id="close-panel">×</button></header>' +
     '<section id="editor"><label>操作对象<select id="target"></select></label>' +
-    '<div class="links"><span id="current"></span><a id="github-file" target="_blank" rel="noreferrer">在 GitHub 管理 ↗</a></div>' +
+    '<div class="links"><span id="current"></span><a id="download-source" hidden>下载源文件</a><a id="github-file" target="_blank" rel="noreferrer">在 GitHub 管理 ↗</a></div>' +
     '<label>' + upload + '<input type="file" id="pick" accept="' + (listening ? '.mjs' : '.json,.js') + '"></label>' +
     '<div class="source-heading"><label for="content">源文件内容</label><button type="button" id="pretty">格式化 JSON</button></div>' +
     '<textarea id="content" wrap="soft" autocomplete="off" spellcheck="false" placeholder="上传文件或在这里粘贴内容"></textarea>' +
@@ -68,6 +68,12 @@ export function openManager(catalog, initial, listening = false) {
     $('#pick').value = ''
     $('#current').textContent = previous ? previous.version || '已收录' : '每次添加一个源'
     $('#remove').hidden = !previous
+    const download = $('#download-source')
+    download.hidden = !listening || !previous
+    if (!download.hidden) {
+      download.href = './' + previous.download
+      download.download = previous.file.split('/').pop()
+    }
     $('#github-file').href = previous ? base + '/blob/main/' + previous.file.split('/').map(encodeURIComponent).join('/') : base + '/tree/main/sources'
     if (!previous) return
     input.placeholder = '正在读取当前版本…'

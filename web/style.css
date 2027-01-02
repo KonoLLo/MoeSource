@@ -369,7 +369,6 @@ main.wrap { padding-block: 38px 64px; }
 }
 
 [data-kind="listen"] { --accent:#5751a4; --tint:#edecff; --edge:#dad7fa }
-#listen-page #filters[hidden] { display:none }
 #listen-lines article[hidden]{display:none}
 #sections { overflow-x:auto; scrollbar-width:none }
 #sections a { flex:none }

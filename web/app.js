@@ -135,7 +135,7 @@ function makeRow(item) {
 function renderList() {
   const text = query.value.trim().toLowerCase();
   const items = catalog.items.filter(item =>
-    (item.kind === 'listen') === listening &&
+    item.kind !== 'listen' &&
     (filter === 'all' || item.kind === filter) &&
     [item.name, item.key, item.sourceKey].some(value => value?.toLowerCase().includes(text))
   );
@@ -169,18 +169,12 @@ function route() {
     section.hidden = !catalog || page !== name;
     if (section.hidden) section.querySelectorAll('audio, video').forEach(player => player.pause());
   }
-  const library = page === 'reading' || page === 'listen';
-  byId('manage').hidden = !library || !catalog?.repo;
+  listening = page === 'listen';
+  byId('manage').hidden = (!listening && page !== 'reading') || !catalog?.repo;
   byId('connect-api').hidden = !catalog?.pages || page === 'reading';
   if (!catalog) return;
-  if (library) {
-    if (listening !== (page === 'listen')) {
-      listening = page === 'listen';
-      query.value = '';
-      filter = 'all';
-    }
-    byId(page + '-page').append(byId('library'));
-    byId('filters').hidden = listening;
+  if (listening) return;
+  if (page === 'reading') {
     renderList();
     return;
   }
