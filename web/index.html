@@ -22,6 +22,16 @@
     <div class="wrap">
       <a class="brand" href="./" lang="en"><img src="./mark.svg" width="38" height="38" alt="">MoeSource</a>
       <nav id="sections" aria-label="媒体分类">
+        <a href="#reading">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 4q5-1 10 2 5-3 10-2v15q-5-1-10 2-5-3-10-2ZM12 6v15"/>
+          </svg>小说与漫画
+        </a>
+        <a href="#listen">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
+          </svg>听书
+        </a>
         <a href="#music">
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 18V6l13-3v12M8 10l13-3"/>
@@ -37,16 +47,6 @@
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2" y="6" width="20" height="15" rx="4"/><path d="m8 2 4 4 4-4m-8 9v4m8-4v4"/>
           </svg>番剧
-        </a>
-        <a href="#listen">
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>
-          </svg>听书
-        </a>
-        <a href="#reading">
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M2 4q5-1 10 2 5-3 10-2v15q-5-1-10 2-5-3-10-2ZM12 6v15"/>
-          </svg>小说与漫画
         </a>
       </nav>
       <a class="repo" href="https://github.com/KonoLLo/MoeSource" aria-label="GitHub 仓库">
@@ -83,26 +83,26 @@
       <button type="button" id="retry">重新加载</button>
     </div>
     <section id="listen-page" hidden>
-      <h1>听书</h1>
-      <div class="listen-intro" data-kind="listen">
-        <div id="listen-feed"></div>
-        <div class="listen-help">
-          <h2>在 MoeBlog 中收听</h2>
-          <p>复制订阅地址，在博客后台「媒体资源 → 听书源 → 订阅管理」添加订阅，再点「检查更新」选择要导入的源。</p>
-          <p>点「管理源」添加文件，或在下方编辑、下载。发布后回到博客刷新订阅。</p>
+      <h1>听书订阅</h1>
+      <div id="listen-routing">
+        <div class="video-config">
+          <h2>生成订阅地址<img src="./listen.svg" alt=""></h2>
+          <div class="video-fields">
+            <label>订阅范围<select id="listen-scope"><option value="all">全部源</option><option value="normal">普通源</option><option value="special">特殊源</option></select></label>
+            <label>连接方式<select id="listen-mode"><option value="direct">直连</option><option value="smart">智能分流</option><option value="proxy">全部代理</option></select></label>
+            <label>输出格式<select disabled><option>JSON</option></select></label>
+            <label>代理令牌<input type="password" autocomplete="off" id="listen-token" placeholder="直连无需填写"></label>
+          </div>
+          <div class="video-output"><code id="listen-url"></code><button id="listen-copy">复制订阅地址</button></div>
+          <p id="listen-tip"></p><p id="listen-message" role="status"></p>
         </div>
-      </div>
-      <div id="listen-routing" hidden data-kind="listen">
-        <div class="route-fields">
-          <label>连接方式<select id="listen-mode"><option value="direct">直连</option><option value="smart">智能分流</option><option value="proxy">全部代理</option></select></label>
-          <label>代理令牌<input type="password" autocomplete="off" id="listen-token" placeholder="直连无需填写"></label>
-          <button id="listen-sign" type="button" hidden>生成订阅地址</button>
+        <div class="video-tools">
+          <h2>源可用性 <span id="listen-count"></span></h2>
+          <button id="listen-batch" type="button">检测当前列表</button>
         </div>
-        <p id="listen-tip" role="status"></p>
-        <details><summary>逐源设置与检测</summary>
-          <p>检测会读取首个专辑的首条音轨信息，不自动播放。填写令牌可对比两条线路。</p>
-          <div id="listen-lines"></div>
-        </details>
+        <p class="v-desc">检测首条音轨，不自动播放。填写令牌后会同时检测代理。智能分流会优先使用可用的线路，播放失败时自动换线。</p>
+        <div id="listen-lines"></div>
+        <p class="v-desc">悦听吧固定转发，部分 M4A 会自动转发。复制订阅后，在 MoeBlog 后台「媒体资源 → 听书源 → 订阅管理」中添加或更新。</p>
       </div>
     </section>
     <section id="reading-page" hidden>

@@ -20,7 +20,7 @@ export async function mountVideo(root,catalog) {
   const routes = initial()
   const results = new Map()
   root.innerHTML =
-    '<h1>视频订阅</h1><div class="video-config"><h2>生成订阅地址</h2>' +
+    '<h1>视频订阅</h1><div class="video-config"><h2>生成订阅地址<img src="./video.svg" alt=""></h2>' +
     '<div class="video-fields">' +
     '<label>订阅范围<select id="v-source"><option value="standard">普通源</option><option value="lite">精简版</option><option value="full">完整版</option></select></label>' +
     '<label>连接方式<select id="v-route"><option value="direct">直连</option><option value="smart">智能分流</option><option value="proxy">全部代理</option></select></label>' +

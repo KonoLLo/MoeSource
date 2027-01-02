@@ -20,7 +20,7 @@
   transition: border-color .16s, box-shadow .16s;
 }
 
-#video-page #v-list select {
+:is(#video-page #v-list,#listen-routing #listen-lines) select {
   min-height: 38px;
   padding-block: 7px;
   font-size: 13px;
@@ -126,13 +126,13 @@
 
 @media (max-width: 650px), (pointer: coarse) {
   :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]),
-  #video-page #v-list select,
+  :is(#video-page #v-list,#listen-routing #listen-lines) select,
   select option:not([hidden]) { min-height: 44px; }
 }
 
 @media (max-width: 650px) {
   :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]),
-  #video-page #v-list select { font-size: 16px; padding-left: 9px; }
+  :is(#video-page #v-list,#listen-routing #listen-lines) select { font-size: 16px; padding-left: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

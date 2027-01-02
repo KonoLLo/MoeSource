@@ -42,7 +42,12 @@ export async function compile(base) {
       const fileName = (kind === 'novel' ? 'rules/' : 'scripts/') + hash + ext
       const download = kind + '/' + fileName
       downloads.set(download, output)
-      items.push({ kind, key, name, version, file, download, sha, sourceKey })
+      const meta = {}
+      if (kind === 'listen') {
+        meta.special = !!data.special
+        meta.host = text.match(/(?:\bsite:|const origin\s*=)\s*['"]https?:\/\/([a-z0-9.-]+)/i)?.[1]
+      }
+      items.push({ kind, key, name, version, file, download, sha, sourceKey, ...meta })
       if (kind === 'novel') novel.push(data.value)
       else if (kind === 'listen') {
         if (entry.name !== key + '.mjs') throw Error(file + ' 文件名必须与 id 一致')

@@ -104,12 +104,7 @@ function makeFeed(kind) {
   feed.querySelector('small').textContent = count + ' 个';
 
   const link = feed.querySelector('a');
-  if (kind === 'listen' && !catalog.apiOrigin) {
-    link.textContent = '请先连接自己的 Worker';
-    feed.querySelector('button').disabled = true;
-    return feed;
-  }
-  link.href = kind === 'listen' ? new URL('/listen/index.json',catalog.apiOrigin).href : localURL(catalog.feeds[kind]);
+  link.href = localURL(catalog.feeds[kind]);
   link.textContent = link.href;
   const copy = feed.querySelector('button');
   copy.setAttribute('aria-label', '复制订阅地址（' + label + '）');
@@ -209,8 +204,7 @@ async function load() {
     setupOrigin();
     if (catalog.repo) document.querySelector('.repo').href = 'https://github.com/' + catalog.repo;
     byId('feeds').replaceChildren(...['novel','comic'].map(makeFeed));
-    byId('listen-feed').replaceChildren(makeFeed('listen'));
-    if (catalog.apiOrigin) mountListenRoutes(catalog);
+    mountListenRoutes(catalog,copyAddress);
     byId('manage').disabled = false;
     byId('library').hidden = false;
     route();

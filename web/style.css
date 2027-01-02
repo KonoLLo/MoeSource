@@ -369,48 +369,12 @@ main.wrap { padding-block: 38px 64px; }
 }
 
 [data-kind="listen"] { --accent:#5751a4; --tint:#edecff; --edge:#dad7fa }
-.listen-intro {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  background: var(--tint);
-  border: 1px solid var(--edge);
-  border-radius: 22px;
-}
-.listen-intro .feed { background: transparent; border: 0 }
-.listen-help {
-  margin-block: 24px;
-  padding-inline: 28px;
-  border-left: 1px solid var(--edge);
-}
-.listen-help h2 { font-size:21px }
-.listen-help p { color:var(--muted); margin:10px 0 0; line-height:1.8; font-size:15px }
 #listen-page #filters[hidden] { display:none }
-#listen-routing {background:var(--paper);padding:20px;border:1px solid var(--edge);border-radius:18px;margin:16px 0}
-#listen-routing :is(.route-fields,.route-line) {display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end}
-#listen-routing label {display:grid;gap:6px;font-weight:600;min-width:0}
-#listen-routing input {width:100%;min-width:0;border-radius:12px;background:white;padding:0 12px;border:1px solid var(--line);min-height:44px}
-#listen-routing button {background:var(--accent);color:white;padding:0 16px;min-height:44px;border-radius:12px}
-#listen-routing :is(p,small) {display:block;color:var(--muted);font-size:14px;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
-#listen-routing summary {cursor:pointer;padding:10px 0;font-weight:600}
-#listen-routing .route-line {align-items:center;padding:10px 0;border-top:1px solid var(--line);grid-template-columns:1fr 160px auto}
-#listen-routing small {margin:2px 0 0}
-@media(max-width:680px) {
-  #listen-routing .route-fields {grid-template-columns:1fr}
-  #listen-routing .route-line {grid-template-columns:1fr auto;gap:8px}
-  #listen-routing .route-line div {grid-column:1/-1}
-}
+#listen-lines article[hidden]{display:none}
 #sections { overflow-x:auto; scrollbar-width:none }
 #sections a { flex:none }
 #listen-page button:disabled { opacity:.55; cursor:default }
-@media(max-width:920px) {
-  .listen-intro .url-box { padding-inline:10px; gap:6px; font:13px/1.5 "Segoe UI", sans-serif }
-}
 @media(max-width:760px) {
-  .listen-intro { grid-template-columns:minmax(0,1fr); border-radius:18px }
-  .listen-help { margin:0 18px 18px; padding:16px 0 0; border-left:0; border-top:1px solid var(--edge) }
-  .listen-help h2 { font-size:17px }
-  .listen-help p { margin-top:8px; font-size:14px }
   #sections { justify-content:space-between }
 }
 @media(max-width:480px) { #sections .glyph { display:none } }

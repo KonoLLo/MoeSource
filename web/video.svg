@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 150" fill="none">
+  <circle cx="116" cy="74" r="62" fill="#ffdab8"/>
+  <g stroke="#984720" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M84 112l-8 14m53-14 8 14" stroke-width="7"/>
+    <path d="M148 81l32-15v49l-32-15Z" fill="#ffab68"/>
+    <g id="reel">
+      <circle cx="82" cy="43" r="24" fill="#fffaf4"/>
+      <g fill="#dd7840" stroke="none">
+        <circle cx="82" cy="31" r="5"/><circle cx="82" cy="55" r="5"/>
+        <circle cx="70" cy="43" r="5"/><circle cx="94" cy="43" r="5"/>
+      </g>
+    </g>
+    <use href="#reel" x="52"/>
+    <rect x="59" y="66" width="95" height="49" rx="10" fill="#ffab68"/>
+    <path d="M98 78l21 13-21 12Z" fill="white"/>
+    <path d="M70 82v17m8-17v17" stroke-width="3"/>
+    <path d="M192 77l17-8m-15 21h26m-28 13 17 8M44 82H20m24 11H31" stroke="#ed995c"/>
+    <path d="M36 43v14m-7-7h14m138-23v15m-8-7h16" stroke="#ed995c"/>
+  </g>
+</svg>

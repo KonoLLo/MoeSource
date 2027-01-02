@@ -1,5 +1,5 @@
 const el = id=>document.getElementById('listen-'+id)
-const routes = {direct:'直连',smart:'智能分流',proxy:'代理'}
+
 async function read(url,init={}) {
   const res=await fetch(url,{...init,signal:AbortSignal.timeout(18000),credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
   if (!res.ok) throw Error(res.status===403?'代理令牌无效':res.status===503?'请先在 Worker 设置 ACCESS_TOKEN':'服务请求失败，请确认 Worker 已更新')
@@ -26,13 +26,17 @@ function probe(url) {
   })
 }
 
-export function mountListenRoutes(catalog) {
-  const base=new URL('/listen/index.json',catalog.apiOrigin)
-  const mode=el('mode'), token=el('token'), sign=el('sign'), tip=el('tip')
-  const link=el('feed').querySelector('a'), copy=el('feed').querySelector('.copy')
-  const overrides=new Map()
+export function mountListenRoutes(catalog,copyAddress) {
+  const origin=catalog.apiOrigin
+  const mode=el('mode'), scope=el('scope'), token=el('token'), batch=el('batch')
+  const output=el('url'), copy=el('copy'), tip=el('tip'), message=el('message')
+  const rows=[]
+  const selected=()=>rows.filter(row=>scope.value==='all' || row.special===(scope.value==='special'))
+  const base=origin && new URL('/listen/index.json',origin)
+  const settings='listen-lines:'+origin
+  let saved={}
+  try { saved=JSON.parse(localStorage.getItem(settings)||'{}') || {} } catch {}
   let revision=0
-  el('routing').hidden=false
   function issue(params,probeId) {
     const headers={Authorization:'Bearer '+token.value.trim()}
     if (probeId) headers['X-Listen-Probe']=probeId
@@ -40,81 +44,127 @@ export function mountListenRoutes(catalog) {
   }
   function update() {
     revision++
-    const params=new URLSearchParams({mode:mode.value})
-    let auth=false
-    for (const [id,select] of overrides) {
-      const route=select.value || mode.value
-      if(route!=='direct') auth=true
-      if(route!==mode.value) params.set(route,[params.get(route),id].filter(Boolean).join(','))
+    message.textContent=''
+    const list=selected()
+    el('count').textContent=list.length+' 个'
+    const params=new URLSearchParams()
+    if(scope.value!=='all') params.set('scope',scope.value)
+    const smart=mode.value==='smart'
+    const auth=mode.value!=='direct' && list.some(row=>!row.fixed && (!smart || row.select.value!=='direct'))
+    if(auth) params.set('mode',mode.value)
+    for(const row of rows) {
+      row.line.hidden=!list.includes(row)
+      if(row.fixed) continue
+      row.select.options[0].textContent='自动 · '+(mode.value==='proxy'||(smart&&row.prefer)?'代理':'直连')
+      if(row.line.hidden || !smart || !auth) continue
+      const key=row.select.value || (row.prefer?'prefer':'')
+      if(key) params.set(key,[params.get(key),row.key].filter(Boolean).join(','))
     }
-    copy.disabled=auth
-    sign.hidden=!auth
-    sign.disabled=false
-    if (auth) {
-      link.removeAttribute('href')
-      link.textContent='生成后可复制订阅地址'
-      tip.textContent='智能分流遇到播放失败会自动换线。请确认 '+base.host+' 是自己的服务，再填写 ACCESS_TOKEN。'
-    } else {
-      link.href=link.textContent=base.href
-      tip.textContent='默认直连，悦听吧和部分 M4A 保留必要转发。'
-    }
-    return params
+    copy.disabled=!origin || !list.length || (auth && !token.value.trim())
+    const url=origin && new URL(base)
+    if(url) url.search=params.toString()
+    output.textContent=url?url.href:'请先连接自己的 Worker'
+    tip.textContent=auth?'复制时自动生成授权链接，请勿公开。请确认 '+(base?.host||'当前地址')+' 是自己的服务。':'默认线路无需填写令牌。'
+    return {params,auth}
   }
-  sign.onclick=async()=>{
-    const params=update(), current=revision
-    if(!token.value.trim()){tip.textContent='请填写代理令牌';return}
-    sign.disabled=true
+  copy.onclick=async()=>{
+    const {params,auth}=update(), current=revision
+    if(!auth) return copyAddress(output,'听书订阅地址')
+    copy.disabled=true
     try {
       const {url}=await issue(params)
       if (revision!==current) return
       const signed=new URL(url)
       if(signed.origin!==base.origin || signed.pathname!==base.pathname || !signed.searchParams.has('sig')) throw Error('订阅生成失败')
-      link.href=link.textContent=signed.href
-      copy.disabled=false
-      tip.textContent='订阅已生成，请勿公开。修改线路后请重新生成并在博客后台检查更新。'
-    } catch(e) { if(revision===current) tip.textContent=e.message }
-    finally { if(revision===current) sign.disabled=false }
+      output.textContent=signed.href
+      await copyAddress(output,'听书订阅地址')
+    } catch(e) { if(revision===current) message.textContent=e.message }
+    finally { if(revision===current) copy.disabled=false }
   }
-  for(const {key,name} of catalog.items.filter(item=>item.kind==='listen')) {
-    const line=document.createElement('div')
-    line.className='route-line'
-    const title=document.createElement('div'), result=document.createElement('small')
+  function stat(line,label) {
+    const cell=document.createElement('div'), head=document.createElement('small'), value=document.createElement('span')
+    head.textContent=label
+    cell.append(head,value)
+    line.append(cell)
+    return text=>{
+      value.textContent=text
+      value.classList.toggle('v-ok',text.endsWith(' ms'))
+    }
+  }
+  async function detect(row) {
+    const {key,direct,proxy,fixed}=row
+    const both=!!token.value.trim()
+    direct(fixed?'不支持':'检测中…')
+    proxy(fixed||both?'检测中…':'未填令牌')
+    try {
+      const api=base.origin+'/api/listen/'+key+'/'
+      const {items}=await read(api+'list')
+      if (!items?.length) throw Error('暂无专辑')
+      const id=encodeURIComponent(items[0].id)
+      const {chapters}=await read(api+'book/'+id)
+      if (!chapters?.length) throw Error('暂无音轨')
+      const url=api+'play/'+id+'/'+encodeURIComponent(chapters[0].id)
+      if(fixed) { proxy(await probe(url)); return }
+      const [a,b]=await Promise.all([
+        probe(url),
+        both ? issue('mode=proxy',key).then(({ticket})=>probe(url+'?relay='+ticket)).catch(()=> '授权失败') : '未填令牌'
+      ])
+      direct(a)
+      proxy(b)
+      if(a.endsWith(' ms') || b.endsWith(' ms')) row.prefer=!a.endsWith(' ms')
+    } catch {
+      if(!fixed) direct('目录不可用')
+      if(fixed||both) proxy('目录不可用')
+    }
+  }
+  async function check(queue) {
+    const controls=Array.from(el('routing').querySelectorAll('button:enabled,input:enabled,select:enabled'))
+    controls.forEach(c=>c.disabled=true)
+    batch.textContent='检测中…'
+    async function run() { while(queue.length) await detect(queue.shift()) }
+    try { await Promise.all([run(),run()]) }
+    finally {
+      controls.forEach(c=>c.disabled=false)
+      batch.textContent='检测当前列表'
+      update()
+    }
+  }
+  for(const item of catalog.items.filter(i=>i.kind==='listen').sort((a,b)=>Number(a.special)-Number(b.special))) {
+    const {key,name,host}=item
+    const line=document.createElement('article'),meta=document.createElement('div')
+    const title=document.createElement('strong'),domain=document.createElement('small')
     title.textContent=name
-    title.append(result)
-    const select=document.createElement('select')
-    select.setAttribute('aria-label',name+'线路')
-    const button=document.createElement('button')
-    button.textContent='检测'
+    domain.textContent=host || key
+    meta.append(title,domain)
+    line.append(meta)
+    const direct=stat(line,'直连'),proxy=stat(line,'代理')
+    const select=document.createElement('select'),button=document.createElement('button')
     const fixed=key==='yueting'
-    if (fixed) {
-      select.add(new Option('固定转发',''))
-      select.disabled=true
-    } else {
-      select.add(new Option('跟随订阅',''))
-      for (const [id,text] of Object.entries(routes)) select.add(new Option(text,id))
-      overrides.set(key,select)
-      select.onchange=update
+    const row={key,line,direct,proxy,select,fixed,special:!!item.special}
+    rows.push(row)
+    select.setAttribute('aria-label',name+'智能分流策略')
+    select.add(new Option(fixed?'固定转发':'自动',''))
+    select.disabled=fixed
+    if(!fixed) {
+      select.add(new Option('指定直连','direct'))
+      select.add(new Option('指定代理','proxy'))
+      if(['direct','proxy'].includes(saved[key])) select.value=saved[key]
+      select.onchange=()=>{
+        mode.value='smart'
+        try { localStorage.setItem(settings,JSON.stringify(Object.fromEntries(rows.map(r=>[r.key,r.select.value])))) } catch {}
+        update()
+      }
     }
-    button.onclick=async()=>{
-      button.disabled=true
-      result.textContent='正在检测…'
-      try {
-        const api=base.origin+'/api/listen/'+key+'/'
-        const {items}=await read(api+'list')
-        if (!items?.length) throw Error('暂无专辑')
-        const id=encodeURIComponent(items[0].id)
-        const {chapters}=await read(api+'book/'+id)
-        if (!chapters?.length) throw Error('暂无音轨')
-        const url=api+'play/'+id+'/'+encodeURIComponent(chapters[0].id)
-        const ticket=!fixed && token.value.trim() && (await issue('mode=proxy',key)).ticket
-        const [direct,proxy]=await Promise.all([probe(url),ticket && probe(url+'?relay='+ticket)])
-        result.textContent=(fixed?'转发 ':'默认 ')+direct+(proxy?' · 代理 '+proxy:'')
-      } catch(e) { result.textContent=e.message }
-      finally { button.disabled=false }
-    }
-    line.append(title,select,button)
+    direct(fixed?'不支持':'未检测')
+    proxy('未检测')
+    button.textContent='检测'
+    button.disabled=!origin
+    button.onclick=()=>check([row])
+    line.append(select,button)
     el('lines').append(line)
   }
-  mode.onchange=token.oninput=update
+  batch.disabled=token.disabled=!origin
+  batch.onclick=()=>check(selected())
+  mode.onchange=scope.onchange=token.oninput=update
   update()
 }

@@ -11,19 +11,26 @@ const keyPattern = /^[a-z][a-z0-9_-]{0,39}$/
 
 export async function listenFeed(request,url,env) {
   const issue = request.method === 'POST'
+  const scope=url.searchParams.get('scope')
+  if (scope && !['normal','special'].includes(scope)) return fail(400,'订阅范围无效')
+  async function list() {
+    const asset = await env.ASSETS.fetch(new URL('/listen/index.json',url).href)
+    const rows = await asset.json()
+    return scope ? rows.filter(row=>!!row.special===(scope==='special')) : rows
+  }
+  if (!issue && scope && url.searchParams.size===1) return Response.json(await list())
   if (!env.ACCESS_TOKEN) return fail(503,'请先配置 ACCESS_TOKEN')
   if (issue && request.headers.get('Authorization') !== 'Bearer '+env.ACCESS_TOKEN) return fail(403,'代理令牌无效')
   const params = new URLSearchParams(url.search)
   const sig = params.get('sig')
   params.delete('sig')
   const mode = params.get('mode')
-  if (!modes.includes(mode) || params.size > 4 || params.toString().length > 1500 ||
-      [...params.keys()].some(k=>(k!=='mode' && !modes.includes(k)) || params.getAll(k).length!==1))
+  if (!modes.includes(mode) || params.toString().length > 1500 ||
+      [...params.keys()].some(k=>!['mode','scope','prefer',...modes].includes(k) || params.getAll(k).length!==1))
     return fail(400,'线路参数无效')
   const mac = await sign(env.ACCESS_TOKEN,'listen/feed/'+params)
   if (!issue && sig !== mac) return fail(403,'请重新生成听书订阅')
-  const asset = await env.ASSETS.fetch(new URL('/listen/index.json',url).href)
-  const rows = await asset.json()
+  const rows = await list()
   const overrides = new Map()
   for (const route of modes) {
     if (!params.has(route)) continue
@@ -45,7 +52,8 @@ export async function listenFeed(request,url,env) {
   return Response.json(await Promise.all(rows.map(async row=>{
     const route = row.id==='yueting' ? 'direct' : overrides.get(row.id) || mode
     if (route==='direct') return row
-    return {...row,route,grant:await grant(env.ACCESS_TOKEN,row.id)}
+    const preferProxy=route==='smart' && params.get('prefer')?.split(',').includes(row.id)
+    return {...row,route,preferProxy:!!preferProxy,grant:await grant(env.ACCESS_TOKEN,row.id)}
   })))
 }
 

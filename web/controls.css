@@ -5,7 +5,7 @@
   touch-action: manipulation;
   transition: color .16s, background-color .16s, box-shadow .16s, transform .16s, filter .16s;
 }
-:is(#music-page,#video-page,#bangumi-page,#connect-api,.manager,.feed) button:not([hidden]),
+:is(#music-page,#video-page,#listen-routing,#bangumi-page,#connect-api,.manager,.feed) button:not([hidden]),
 #manage:not([hidden]), .actions :is(a,button) {
   display: inline-flex;
   align-items: center;
@@ -16,7 +16,7 @@
   white-space: nowrap;
 }
 #music-unlock #music-login { padding-inline: 15px; }
-#video-page #v-copy::before, #bgm-copy::before {
+:is(#video-page #v-copy,#listen-copy)::before, #bgm-copy::before {
   content: "";
   width: 17px;
   height: 17px;
@@ -25,10 +25,10 @@
 }
 #music-page .music-title { align-items: center; margin-bottom: 20px; }
 .music-title h1 { margin: 0; }
-#manage, #set-api, #v-batch { --button-tone: var(--ink); }
-#v-copy { --button-tone: var(--orange); }
+#manage, #set-api, #listen-batch, #v-batch { --button-tone: var(--ink); }
+#v-copy,#listen-copy { --button-tone: var(--orange); }
 #manage, #connect-api #set-api, .feed .copy, #music-page :is(#music-test,#music-login),
-#video-page :is(#v-copy,#v-batch), #bangumi-page button, .manager .primary {
+#listen-routing :is(#listen-copy,#listen-batch), #video-page :is(#v-copy,#v-batch), #bangumi-page button, .manager .primary {
   --shadow-color: color-mix(in srgb, var(--button-tone,var(--accent,var(--teal))) 19%, transparent);
   background-image: linear-gradient(#ffffff12, transparent 65%, #00000006);
   box-shadow: inset 0 1px 0 #ffffff30, inset 0 0 0 1px #142c4014,
@@ -61,7 +61,7 @@
 #filters button { border-radius: 9px; font-weight: 500; }
 #filters button[aria-pressed="true"] { color: #076b60; font-weight: 600; box-shadow: 0 1px 4px #1b30461a, 0 1px 1px #1b30460a; }
 #filters button[value="comic"][aria-pressed="true"] { color: var(--orange); }
-#video-page .video-fields input, #music-page .music-fields input, #origin-url, #bgm-id {
+:is(#video-page,#listen-routing) .video-fields input, #music-page .music-fields input, #origin-url, #bgm-id {
   min-height: 44px;
   border-radius: 12px;
   border: 1px solid #cadad7;
