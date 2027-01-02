@@ -1,4 +1,5 @@
 import { listen } from './listen.js'
+import { listenFeed } from './listenRoutes.js'
 import { music } from './music.js'
 import { unlockPanel } from './music/access.js'
 import { bangumi, isBangumiRoute } from './bangumi.js'
@@ -15,8 +16,10 @@ async function dispatch(request, env, ctx, url, isBangumi) {
   if (request.method === 'OPTIONS') return new Response(null,{status:204})
   if (isBangumi) return bangumi(request,url)
   if (pathname === '/music/unlock') return unlockPanel(request,env)
+  if (pathname === '/api/listen/routes' && request.method === 'POST') return listenFeed(request,url,env)
   if (!['GET','HEAD'].includes(request.method)) return status(405,'仅支持 GET 和 HEAD')
-  if (pathname.startsWith('/api/listen/')) return listen(request, url, ctx)
+  if (pathname === '/listen/index.json' && url.search) return listenFeed(request,url,env)
+  if (pathname.startsWith('/api/listen/')) return listen(request, url, ctx, env.ACCESS_TOKEN)
   if (pathname === '/health') return Response.json({ok:true,music:true,bangumi:true,video:Object.keys(config.api_site).length,proxy:!!env.ACCESS_TOKEN})
   if (musicPaths.has(pathname)) return music(request,env,ctx)
   if (videoPaths.has(pathname) || (pathname === '/' && (searchParams.has('url') || searchParams.has('format')))) {
@@ -47,8 +50,8 @@ export default {
     if (!page) {
       headers.set('Access-Control-Allow-Origin','*')
       headers.set('Access-Control-Allow-Methods',isBangumi ? 'GET, HEAD, POST, OPTIONS'
-        : url.pathname === '/music/unlock' ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS')
-      headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range')
+        : ['/music/unlock','/api/listen/routes'].includes(url.pathname) ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS')
+      headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, Range, X-Listen-Probe')
       headers.set('Access-Control-Max-Age','3600')
       headers.set('Content-Security-Policy',"default-src 'none'; sandbox")
     }

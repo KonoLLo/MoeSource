@@ -1,5 +1,5 @@
 /* Keep the native control as the only form value and keyboard focus target. */
-:is(#music-page, #video-page, .manager) select:not([multiple]) {
+:is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]) {
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' stroke='%2308756b' fill='none' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   -webkit-appearance: none;
   appearance: none;
@@ -27,19 +27,19 @@
   border-radius: 10px;
 }
 
-:is(#music-page, #video-page, .manager) select:enabled:hover {
+:is(#music-page, #video-page, #listen-routing, .manager) select:enabled:hover {
   border-color: #7cbcb2;
   box-shadow: 0 2px 6px #0b695b12;
 }
 
-:is(#music-page, #video-page, .manager) select:is(:focus-visible, :open) {
+:is(#music-page, #video-page, #listen-routing, .manager) select:is(:focus-visible, :open) {
   border-color: var(--teal);
   outline: 3px solid #087b702b;
   outline-offset: 1px;
   box-shadow: none;
 }
 
-:is(#music-page, #video-page, .manager) select:disabled {
+:is(#music-page, #video-page, #listen-routing, .manager) select:disabled {
   color: var(--muted);
   background-color: #f2f5f4;
   border-color: var(--line);
@@ -50,7 +50,7 @@
 
 /* Native pickers open in the top layer, including inside the scrolling editor. */
 @supports (appearance: base-select) and selector(select::picker(select)) {
-  :is(#music-page, #video-page, .manager) select:not([multiple], [hidden]) {
+  :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple], [hidden]) {
     appearance: base-select;
     display: flex;
     align-items: center;
@@ -125,23 +125,23 @@
 }
 
 @media (max-width: 650px), (pointer: coarse) {
-  :is(#music-page, #video-page, .manager) select:not([multiple]),
+  :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]),
   #video-page #v-list select,
   select option:not([hidden]) { min-height: 44px; }
 }
 
 @media (max-width: 650px) {
-  :is(#music-page, #video-page, .manager) select:not([multiple]),
+  :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]),
   #video-page #v-list select { font-size: 16px; padding-left: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#music-page, #video-page, .manager) select:not([multiple]) { transition: none; }
+  :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple]) { transition: none; }
   select::picker-icon { transition: none; }
 }
 
 @media (forced-colors: active) {
-  :is(#music-page, #video-page, .manager) select:not([multiple], [hidden]) {
+  :is(#music-page, #video-page, #listen-routing, .manager) select:not([multiple], [hidden]) {
     appearance: auto;
     background-image: none;
     padding-inline: 8px;

@@ -1,4 +1,5 @@
 import { yuetingAudio } from './yuetingAudio.js'
+import { allowRelay } from './listenRoutes.js'
 
 // 只加载构建时随 Worker 打包的模块，不运行订阅返回的代码。
 const fail = (status, error) => Response.json({error}, {status})
@@ -81,7 +82,7 @@ async function cached(request, ctx, seconds, load) {
 
 // 浏览器可能为一次播放连续请求几个区间。短暂复用同一章的地址，不保存音频。
 const recentAudio = new Map()
-async function play(source, request, id, chapter) {
+async function play(source, request, id, chapter, relay) {
   const range = request.headers.get('Range')
   if (range && !/^bytes=(?:\d{1,14}-\d{0,14}|-\d{1,14})$/.test(range)) return fail(416,'无效的播放范围')
   const key = id + '/' + chapter
@@ -91,7 +92,9 @@ async function play(source, request, id, chapter) {
   if (target.username || target.password) return fail(502,'播放地址不可用')
   // 部分 M4A 实际是 MP4 容器，源站标记为 LATM 会让浏览器直接拒播。
   const m4a = source.id === 'asmrmoon' && target.origin === 'https://cdn.asmrmoon.com' && /\.m4a$/i.test(target.pathname)
-  if (!m4a) {
+  if (relay) {
+    if (target.protocol !== 'https:' || target.port || !relayHost(source.id,target.hostname)) return fail(502,'不支持转发该地址')
+  } else if (!m4a) {
     if (target.protocol === 'https:' && !target.port) return Response.redirect(target.href,302)
     if (!source.audioOrigin || target.origin !== source.audioOrigin) return fail(502,'音频地址已变更')
   }
@@ -110,12 +113,13 @@ async function play(source, request, id, chapter) {
   }
   const res = await fetchSource(target, {signal:request.signal, headers:range ? {Range:range} : {}})
   const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-  const valid = m4a ? ['audio/mp4a-latm','audio/mp4','audio/x-m4a'].includes(mime) : mime === 'audio/mpeg'
+  const type = relay ? relayType(mime,target.pathname) : m4a ? 'audio/mp4' : 'audio/mpeg'
+  const valid = relay ? !!type : m4a ? ['audio/mp4a-latm','audio/mp4','audio/x-m4a'].includes(mime) : mime === 'audio/mpeg'
   if (![200,206].includes(res.status) || !valid) {
     await res.body?.cancel()
     return fail(502,'这章暂时不能播放')
   }
-  const headers = new Headers({'Content-Type':m4a?'audio/mp4':'audio/mpeg','Cache-Control':'private, no-store'})
+  const headers = new Headers({'Content-Type':type,'Cache-Control':'private, no-store'})
   for (const key of ['Content-Length','Content-Range','Accept-Ranges']) {
     const value = res.headers.get(key)
     if (value) headers.set(key,value)
@@ -123,7 +127,27 @@ async function play(source, request, id, chapter) {
   return new Response(res.body,{status:res.status,headers})
 }
 
-export async function listen(request, url, ctx) {
+function relayHost(id,host) {
+  switch (id) {
+    case 'asmrmoon': return ['mooncdn.asmrmoon.com','cdn.asmrmoon.com'].includes(host)
+    case 'asmrone': return ['raw.kiko-play-niptan.one','fast.kiko-play-niptan.one'].includes(host)
+    case 'asmrgay': return host==='asmr.121231234.xyz'
+    case 'tingyou': return /(^|\.)fdhtbz\.cn$/.test(host)
+    case 'tingshuwang': return host==='www.tingshuwang.cc'
+    default: return false
+  }
+}
+
+function relayType(mime,path) {
+  if (/^audio\/(mpeg|mp3|mp4|aac|flac|x-flac|wav|wave|x-wav|ogg|opus|webm)$/.test(mime)) return mime
+  if (mime==='audio/mp4a-latm' || mime==='audio/x-m4a') return 'audio/mp4'
+  if (!['application/octet-stream','binary/octet-stream','video/mp4','application/ogg'].includes(mime)) return
+  const types = new Map([['mp3','mpeg'],['m4a','mp4'],['aac','aac'],['wav','wav'],['ogg','ogg'],['opus','ogg'],['flac','flac']])
+  const type = types.get(path.split('.').pop().toLowerCase())
+  if (type) return 'audio/'+type
+}
+
+export async function listen(request, url, ctx, token) {
   const parts = url.pathname.match(/^\/api\/listen\/([a-z][a-z0-9_-]{0,39})\/(list|filters|book|play|lyrics|cover)(?:\/([\w-]{1,180}))?(?:\/([\w-]{1,180}))?$/)
   if (!parts) return fail(404,'听书地址无效')
   const [,key,action,id,chapter] = parts
@@ -134,7 +158,11 @@ export async function listen(request, url, ctx) {
   if (source.id !== key || !!id !== (track || action === 'book') || !!chapter !== track ||
       (id && !source.bookId.test(id)) || (chapter && !source.chapterId.test(chapter))) return fail(400,'书籍或章节无效')
   const query = url.searchParams
-  if (action === 'play') return play(source,request,id,chapter)
+  if (action === 'play') {
+    const relay = query.has('relay')
+    if (relay && !await allowRelay(token,key,query.get('relay'))) return fail(403,'播放授权已过期，请刷新页面')
+    return play(source,request,id,chapter,relay)
+  }
   if (action === 'lyrics') {
     if (!source.lyrics) return fail(404,'该来源没有字幕')
     return cached(request,ctx,3600,async()=>{

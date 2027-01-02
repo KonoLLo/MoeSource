@@ -1,3 +1,4 @@
+import { mountListenRoutes } from './listenRoutes.js';
 const byId = id => document.getElementById(id);
 const labels = { novel: '小说', comic: '漫画', listen: '听书' };
 const filters = byId('filters').querySelectorAll('button');
@@ -209,6 +210,7 @@ async function load() {
     if (catalog.repo) document.querySelector('.repo').href = 'https://github.com/' + catalog.repo;
     byId('feeds').replaceChildren(...['novel','comic'].map(makeFeed));
     byId('listen-feed').replaceChildren(makeFeed('listen'));
+    if (catalog.apiOrigin) mountListenRoutes(catalog);
     byId('manage').disabled = false;
     byId('library').hidden = false;
     route();
